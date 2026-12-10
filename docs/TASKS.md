@@ -103,7 +103,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled PDFium library + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | done |
 | T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | done |
-| T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | todo |
+| T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | done |
 | T8.3 | Final review pass against SPEC; update the spec version; tag only on the user's request | T8.2 | todo |
 
 ---
@@ -534,3 +534,13 @@ It parses as YAML (checked with PyYAML in a temporary uv environment). Supportin
   executable in git.
 
 Running the workflow (pushing) is up to the user.
+
+**2026-12-10 — T8.2 done.** `README.md` covers install (two packages, build from source,
+CPU and CUDA), model setup, usage with an option table, exit codes, troubleshooting,
+development and the license status. `models/README.md` (shipped in the package) is now
+user-facing.
+
+Red: `tests/readme.rs` failed with "README.md: NotFound". Green: every long option in
+`scry --help`, the doctor and models commands, and exit codes 0–5 are documented. The test
+fixes its own option parsing (`--output)`); a mutation that drops `--dpi` fails it. The
+example output uses the measured `layout-page.png` run (7 regions, about 1m 35s).
