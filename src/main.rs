@@ -8,6 +8,7 @@ use scry::error::{Error, ExitStatus};
 use scry::events::ProgressEvent;
 use scry::models::resolve_models_dir;
 use scry::ui::doctor::render_plain;
+use scry::ui::json::{JsonRenderer, run_error_json};
 use scry::ui::plain::PlainRenderer;
 use scry::ui::{Mode, Renderer, TermInfo, choose_mode, pump};
 
@@ -68,6 +69,10 @@ fn run_documents(cli: &Cli, models_dir: &Path) -> ExitStatus {
     let _ = renderer.join();
     match result {
         Ok(status) => status,
+        Err(err) if mode == Mode::Json => {
+            eprintln!("{}", run_error_json(&err));
+            err.exit_status()
+        }
         Err(err) => report_error(&err),
     }
 }
@@ -76,10 +81,9 @@ fn make_renderer(mode: Mode) -> Box<dyn Renderer> {
     let version = env!("CARGO_PKG_VERSION");
     match mode {
         Mode::Quiet => Box::new(PlainRenderer::new(std::io::stderr(), true, version)),
-        // Rich (T6.4) and JSON-lines (T6.3) renderers replace these.
-        Mode::Rich | Mode::Plain | Mode::Json => {
-            Box::new(PlainRenderer::new(std::io::stderr(), false, version))
-        }
+        Mode::Json => Box::new(JsonRenderer::new(std::io::stderr())),
+        // The rich renderer (T6.4) replaces this.
+        Mode::Rich | Mode::Plain => Box::new(PlainRenderer::new(std::io::stderr(), false, version)),
     }
 }
 

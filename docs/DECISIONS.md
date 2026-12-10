@@ -644,3 +644,21 @@ platform (as in the JSON, D-30). Durations look like `4ms`, `0.4s`, `1m 01s`, `1
 (`pump`). The pipeline runs on the main thread. Run-level errors are printed after the
 renderer finishes, so lines never interleave. Until T6.3 and T6.4 land, rich and JSON modes
 use the plain renderer.
+
+## D-36 — JSON-lines progress (2026-12-10)
+
+**Context:** T6.3 (SPEC §5).
+**Decision:** `ui::json::JsonRenderer` writes one object per event to stderr:
+`{"v": 1, "event": "<snake_case name>", ...fields}`.
+- Durations are `elapsed_ms`, devices are backend strings, paths use `/`.
+- `file_finished` has `status: done|failed` with the matching fields.
+- Ticks write nothing.
+- The event schema has its **own version** (`EVENTS_SCHEMA_VERSION = 1`), separate from the
+  document schema, and is documented under "Progress events" in `docs/output-schema.md`.
+- **Run-level errors** in JSON mode are a final `{"event": "error", message, hint, exit_code}`
+  line instead of text, so stderr stays pure JSON lines.
+- `serde_json` now uses the `preserve_order` feature, so keys appear as written (`v` and
+  `event` first). Document JSON is unchanged, because its structs serialise in field order
+  either way.
+- A test collects every event name and key from the scripted run, which covers all 9 event
+  kinds, and fails if any is undocumented.

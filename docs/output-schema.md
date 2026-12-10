@@ -62,3 +62,28 @@ A `native` page holds one `text` region that covers the whole page.
 | `formula` | `latex`: string, LaTeX without `$$` | `display_formula`, `inline_formula` |
 | `chart` | `text`: string, the model's tabular reading of the chart | `chart` |
 | `figure` | `path`: string, optional | `image`, `header_image`, `footer_image`, `seal` (not recognised). `path` is the saved crop with `--save-figures`, relative to the output directory |
+
+## Progress events (`--progress json`)
+
+With `--progress json`, scry writes one JSON object per event to **stderr**, one per line
+(stdout still carries only document output). Each object starts with `v`, the version of
+the event schema (currently 1, versioned separately from the document schema), and `event`,
+the event name. Indices are 0-based for files (`file`, the position in the batch) and
+1-based for pages (`page`). Times are `elapsed_ms` (integer milliseconds). Paths use `/`.
+
+| `event` | Other keys | Meaning |
+|---|---|---|
+| `run_started` | `inputs`, `devices` {`layout`, `recognize`} | The batch begins; devices as in the document's `run.devices` |
+| `note` | `message` | A one-time remark, for example why the CPU is used |
+| `file_started` | `file`, `path`, `pages` | Processing of an input begins; `pages` is the number of selected pages |
+| `step_started` | `file`, `page`, `step` | A step begins; `step` is `render`, `text_layer`, `layout`, `recognize` or `assemble` |
+| `step_finished` | `file`, `page`, `step`, `elapsed_ms` | That step ended |
+| `layout_found` | `file`, `page`, `regions` | Layout detection found this many regions |
+| `region_recognized` | `file`, `page`, `done`, `total` | Progress through the regions the recognizer reads on this page |
+| `file_finished` | `file`, `status`, `elapsed_ms`, and with `status` `done`: `output` (path, or `null` for stdout), `pages`, `regions`; with `status` `failed`: `message`, `hint` (or `null`) | An input ended |
+| `run_finished` | `succeeded`, `failed`, `elapsed_ms` | The batch ended |
+| `error` | `message`, `hint` (or `null`), `exit_code` | A run-level failure (invalid usage, unusable GPU, output directory); it is the last line and replaces the batch events |
+
+A file that fails before it starts (missing, unsupported) has a `file_finished` without a
+`file_started`. A batch stopped early by missing models or an unusable GPU ends with
+`run_finished` without `file_finished` events for the files it skipped.

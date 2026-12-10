@@ -1,0 +1,27 @@
+---
+source: tests/ui_json.rs
+expression: "text.join(\"\\n\")"
+---
+{"v":1,"event":"run_started","inputs":2,"devices":{"layout":"cpu","recognize":"cpu"}}
+{"v":1,"event":"note","message":"NVIDIA GeForce GTX 1060 has compute capability 6.1; scry needs 8.0 or newer"}
+{"v":1,"event":"file_started","file":0,"path":"docs/report.pdf","pages":2}
+{"v":1,"event":"step_started","file":0,"page":1,"step":"text_layer"}
+{"v":1,"event":"step_finished","file":0,"page":1,"step":"text_layer","elapsed_ms":12}
+{"v":1,"event":"step_started","file":0,"page":1,"step":"render"}
+{"v":1,"event":"step_finished","file":0,"page":1,"step":"render","elapsed_ms":420}
+{"v":1,"event":"step_started","file":0,"page":1,"step":"layout"}
+{"v":1,"event":"step_finished","file":0,"page":1,"step":"layout","elapsed_ms":2700}
+{"v":1,"event":"layout_found","file":0,"page":1,"regions":3}
+{"v":1,"event":"step_started","file":0,"page":1,"step":"recognize"}
+{"v":1,"event":"region_recognized","file":0,"page":1,"done":1,"total":2}
+{"v":1,"event":"region_recognized","file":0,"page":1,"done":2,"total":2}
+{"v":1,"event":"step_finished","file":0,"page":1,"step":"recognize","elapsed_ms":61250}
+{"v":1,"event":"step_started","file":0,"page":1,"step":"assemble"}
+{"v":1,"event":"step_finished","file":0,"page":1,"step":"assemble","elapsed_ms":1}
+{"v":1,"event":"step_started","file":0,"page":2,"step":"text_layer"}
+{"v":1,"event":"step_finished","file":0,"page":2,"step":"text_layer","elapsed_ms":8}
+{"v":1,"event":"step_started","file":0,"page":2,"step":"assemble"}
+{"v":1,"event":"step_finished","file":0,"page":2,"step":"assemble","elapsed_ms":3}
+{"v":1,"event":"file_finished","file":0,"status":"done","output":"out/report.md","pages":2,"regions":4,"elapsed_ms":64400}
+{"v":1,"event":"file_finished","file":1,"status":"failed","message":"scans/broken.png: could not decode the image: invalid PNG signature","hint":"Check that the file opens in an image viewer.","elapsed_ms":2}
+{"v":1,"event":"run_finished","succeeded":1,"failed":1,"elapsed_ms":64450}

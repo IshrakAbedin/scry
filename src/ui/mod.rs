@@ -9,6 +9,7 @@ use crate::cli::ProgressArg;
 
 pub mod doctor;
 pub mod format;
+pub mod json;
 pub mod plain;
 
 use crate::events::ProgressEvent;

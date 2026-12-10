@@ -83,7 +83,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T6.1 | Choose UI crates (record the decision); renderer trait; TTY/NO_COLOR/width detection, injectable for tests | T2.6 | done |
 | T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | done |
-| T6.3 | JSON-lines renderer; schema test | T6.1 | todo |
+| T6.3 | JSON-lines renderer; schema test | T6.1 | done |
 | T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | todo |
 | T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | todo |
 | T6.6 | Rich output for `doctor` and `models` | T6.4, T2.8 | todo |
@@ -427,3 +427,9 @@ Green: 5 tests: 2 reviewed snapshots (plain run, quiet run) from a shared script
 sequence (`tests/common/events.rs`), no ANSI in plain output, the stdout target, and
 duration formats. `main` now renders through a channel and a renderer thread; the run_cli
 tests still pass.
+
+**2026-12-10 — T6.3 done (D-36).** Red: `E0432 scry::ui::json`; later `E0425 run_error_json`.
+Green: 5 tests covering one line per event and none for ticks; a reviewed 23-line snapshot;
+`v` and `event` on every line; every event name and key documented (all 9 kinds); the
+run-level error line (exit_code 5 with the doctor hint). Manual check: `--progress json`
+gives JSON lines on stderr for a real run and for `--device gpu` (exit 5).
