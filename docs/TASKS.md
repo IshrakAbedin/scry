@@ -60,7 +60,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T4.1 | `trait LayoutDetector` plus a fake implementation | T2.1 | todo |
+| T4.1 | `trait LayoutDetector` plus a fake implementation | T2.1 | done |
 | T4.2 | Preprocessing (resize, normalise, tensor layout) checked against values dumped by the Python reference | S2 | dropped: preprocessing happens inside `oar-ocr-vl` (D-9); parity is checked end to end in T4.4 |
 | T4.3 | Mapping `oar-ocr-vl` layout output to domain `Region`s: thresholds, page coordinates, class mapping, reading order (unit-tested on synthetic detector output) | T4.1 | todo |
 | T4.4 | `oar-ocr-vl` PP-DocLayoutV4 detector wired up behind `LayoutDetector`; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | S2, T4.3 | todo |
@@ -313,3 +313,9 @@ needs `--output` (see D-23).
 - Text-layer detection is tested on synthetic stats and on real PDFs (T3.4).
 
 Next: M4, T4.1. The PaddleX post-processing choice for T4.3 is still open (see S5).
+
+**2026-12-10 — M4 started; T4.1 done.** Red: `E0432 unresolved import scry::layout`. Green:
+`layout::{RawRegion, LayoutDetector (Send + Sync), FakeLayoutDetector}`. Backends return the
+model's label, score and pixel box in reading order; mapping to domain types is T4.3. Three tests:
+the fake returns its regions and records page sizes; a failing fake gives
+`Error::Inference { stage: "layout" }`; the trait works as a `Send + Sync` trait object.
