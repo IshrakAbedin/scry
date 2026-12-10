@@ -11,4 +11,5 @@ pub mod events;
 pub mod ingest;
 pub mod layout;
 pub mod models;
+pub mod recognize;
 pub mod ui;

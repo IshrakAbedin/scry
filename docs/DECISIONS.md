@@ -410,3 +410,21 @@ regions: the `doc_title` duplicate of the title (score 0.35) is removed, nothing
 region is still covered. A mutation check (PaddleX option returning raw output) makes the
 duplicate assertion fail. `tests/layout_spike.rs` was superseded by `tests/layout_backend.rs`
 and removed.
+
+## D-26 — Recognizer seam and region-class tasks (2026-12-10)
+
+**Context:** T5.1 (SPEC §2.3).
+**Decision:** `recognize::Recognizer` (`Send + Sync`) has one method,
+`recognize(&crop, Task) -> String`, and greedy decoding is the backend's job. Batching comes
+later (M7), as an extra method with a default. `Task` is `Text | Table | Formula | Chart`,
+with the PaddleOCR-VL prompts ("OCR:", "Table Recognition:", "Formula Recognition:",
+"Chart Recognition:"). `task_for(class)` **mirrors the official pipeline**, as implemented in
+`oar-ocr-vl`'s `doc_parser::task_for_element_type`:
+- table → Table, chart → Chart;
+- display_formula and inline_formula → Formula; formula_number → Text;
+- image, header_image, footer_image and **seal** → no recognition (figure placeholder);
+- every other class → Text.
+
+Seal recognition (a "Seal Recognition:" prompt exists) is left out, like the official
+default. It could become an option later. `content_for(task, output)` builds the typed
+`Content` (Text/Table html/Formula latex/Chart text/Figure).

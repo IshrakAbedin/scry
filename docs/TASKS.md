@@ -69,7 +69,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T5.1 | `trait Recognizer` plus a fake; mapping from region class to task prompt | T2.1 | todo |
+| T5.1 | `trait Recognizer` plus a fake; mapping from region class to task prompt | T2.1 | done |
 | T5.2 | `oar-ocr-vl` recognizer adapter (greedy decoding); gated test on crops | S3, T5.1 | todo |
 | T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | todo |
 | T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | todo |
@@ -339,3 +339,8 @@ is off. `SCRY_MODEL_TESTS=1 scripts/check.sh` passes (layout 2/2 in 8 s; recogni
 still passes).
 **M4 exit criteria met:** gated parity is IoU ≥ 0.95 on the fixture, and the mapping is
 unit-tested without the model (T4.3). Next: M5, starting with T5.1.
+
+**2026-12-10 — M5 started; T5.1 done (D-26).** Red: `E0432 unresolved import
+scry::recognize`. Green: 6 tests covering class→task for all 25 classes (the official mapping),
+the prompts, task output→typed Content, the fake answering per task and recording calls,
+the failing fake giving a recognize-stage error, and `Send + Sync`.
