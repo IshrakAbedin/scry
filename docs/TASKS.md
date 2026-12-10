@@ -29,7 +29,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | done |
 | S2 🔽 | **Layout (native):** load PP-DocLayoutV4 from `models/pp-doclayoutv4/` with `oar-ocr-vl` (`PpDocLayoutV4`, Candle) on CPU; run it on fixture pages. `tools/reference_layout.py` runs the official Python model and dumps reference boxes as JSON; Rust output matches it (IoU ≥ 0.95, same class, same reading order). Check `oar-ocr-vl` for conflicts with our deps (`image`, `pdfium-render`) and that it builds without network access at build time | M0 | done |
-| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.8** from `models/paddleocr-vl-1.8/` with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.8 does not load, record why and evaluate alternatives (1.6, or a llama.cpp GGUF backend) | M0 | todo |
+| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.8** from `models/paddleocr-vl-1.8/` with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.8 does not load, record why and evaluate alternatives (1.6, or a llama.cpp GGUF backend) | M0 | done |
 | S4 | **GPU build portability:** build with the platform accelerator features (`oar-ocr-vl` `cuda` on Windows/Linux, `metal` on macOS, enabled per target); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
 | S5 | Spike review: summarise findings and propose any SPEC changes. **Stop for the user's approval** | S1–S4 | todo |
 
@@ -178,3 +178,11 @@ Green: native V4 output equals the transformers reference (8/8 regions, same ord
 (90 KB) + `layout-page.reference.json`; tools deps transformers, torch, torchvision, scipy,
 pillow. Model tests now run with `--release`. Open from D-8: in release builds, test
 executables cannot find PDFium (no dev fallback). Fix before a PDF model test is needed.
+
+**2026-12-10 — S3 done (GO, D-11).** Red: pytest `AttributeError: ... REGION_CROPS`. The Rust
+test passed on its first run (the dependencies already existed from S2), so a negative check
+stands in for the red step: a corrupted table reference made it fail with
+"edit distance 0.1116 > 0.02". Green: identical tokens on both crops, edit distance 0.0.
+New: `tools/reference_recognize.py`, `tests/fixtures/crop-{text,table}.png` plus reference
+JSON, `tests/recognize_spike.rs`. Fixed a release-only `unused_mut` warning in `bind()`.
+Next: S4 (GPU build portability).

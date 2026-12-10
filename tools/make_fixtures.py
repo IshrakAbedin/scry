@@ -138,11 +138,26 @@ def write_layout_page_png(path: Path) -> Path:
     return path
 
 
+# Region crops of the layout page for recognizer tests (spike S3). Boxes are the reference
+# layout boxes in tests/fixtures/layout-page.reference.json (orders 3 and 6), rounded outward
+# to whole pixels: [left, top, right, bottom).
+REGION_CROPS = {
+    "crop-text": (74, 150, 687, 293),
+    "crop-table": (78, 525, 762, 710),
+}
+
+
+def write_region_crop(path: Path, box: tuple[int, int, int, int]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    build_layout_page().crop(box).save(path, format="PNG", optimize=False)
+    return path
+
+
 def main() -> None:
     written = [
         write_text_pdf(FIXTURES_DIR / TEXT_PDF_NAME),
         write_layout_page_png(FIXTURES_DIR / LAYOUT_PAGE_NAME),
-    ]
+    ] + [write_region_crop(FIXTURES_DIR / f"{name}.png", box) for name, box in REGION_CROPS.items()]
     for path in written:
         print(f"wrote {path.relative_to(REPO_ROOT).as_posix()} ({path.stat().st_size} bytes)")
 

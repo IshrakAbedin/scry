@@ -142,3 +142,18 @@ AGENTS.md updated), because Candle in debug builds is impractically slow. `oar-o
 `LayoutDetector` wraps it.
 **Go/no-go:** **GO**, CPU on Windows x86_64. GPU (CUDA/Metal) and the other targets are covered
 by S4.
+
+## D-11 — S3 result: native PaddleOCR-VL-1.8 is token-identical to the reference (2026-12-10)
+
+**Context:** Spike S3 (D-9). Reference: `tools/reference_recognize.py` follows the model card's
+Transformers usage (native `PaddleOCRVLForConditionalGeneration` in transformers 5.27, float32
+CPU, the same prompts and `max_pixels = 1280·28·28`) with greedy decoding.
+**Finding:** On a text crop (`OCR:`) and a table crop (`Table Recognition:`) from the layout
+fixture, `oar-ocr-vl` 0.11.2 `PaddleOcrVl` on CPU generates **exactly the same token ids** as
+the reference (120 and 86 tokens), so the edit distance is 0.0. Speed (release, CPU, Windows
+x86_64): model load 5.3 s and about 7 tokens/s, versus about 1.5–2 min per crop for the Python
+reference. Tables come out as OTSL (`<fcel>…<nl>`); `oar-ocr-vl`'s task post-processing turns
+them into HTML (used in T5.2/T5.4).
+**Also fixed:** in release builds, `ingest::pdfium::bind` had an unneeded `mut` (the dev
+fallback is debug-only), which gave a warning that the debug-mode clippy gate cannot see.
+**Go/no-go:** **GO**, CPU on Windows x86_64. GPU and the other targets are covered by S4.

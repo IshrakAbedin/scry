@@ -49,14 +49,11 @@ pub fn library_dirs(exe: &Path) -> Vec<PathBuf> {
 
 /// Bind to the bundled PDFium library.
 pub fn bind() -> Result<Pdfium, PdfError> {
-    let mut dirs = std::env::current_exe()
+    let dirs = std::env::current_exe()
         .map(|exe| library_dirs(&exe))
-        .unwrap_or_default();
-    // Debug builds also look in the repo-local build cache.
-    #[cfg(debug_assertions)]
-    if let Some(dev) = option_env!("SCRY_PDFIUM_DEV_LIB_DIR") {
-        dirs.push(PathBuf::from(dev));
-    }
+        .unwrap_or_default()
+        .into_iter()
+        .chain(dev_lib_dir());
 
     let mut searched = Vec::new();
     for dir in dirs {
@@ -68,6 +65,15 @@ pub fn bind() -> Result<Pdfium, PdfError> {
         searched.push(path);
     }
     Err(PdfError::LibraryNotFound { searched })
+}
+
+/// Debug builds also look in the repo-local build cache (DECISIONS.md D-8).
+fn dev_lib_dir() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        option_env!("SCRY_PDFIUM_DEV_LIB_DIR").map(PathBuf::from)
+    } else {
+        None
+    }
 }
 
 /// Render one page (0-based) to an RGB image at `dpi` dots per inch.

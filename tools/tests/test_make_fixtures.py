@@ -54,3 +54,16 @@ def test_layout_page_png_is_small_deterministic_rgb(tmp_path: Path) -> None:
     with Image.open(a) as img:
         assert img.mode == "RGB"
         assert img.size == (mf.LAYOUT_PAGE_SIZE)
+
+
+def test_region_crops_match_reference_boxes(tmp_path: Path) -> None:
+    from PIL import Image
+
+    mf = _load()
+    for name, box in mf.REGION_CROPS.items():
+        path = mf.write_region_crop(tmp_path / f"{name}.png", box)
+        with Image.open(path) as img:
+            assert img.mode == "RGB"
+            assert img.size == (box[2] - box[0], box[3] - box[1])
+        assert path.stat().st_size < 500 * 1024
+    assert set(mf.REGION_CROPS) == {"crop-text", "crop-table"}
