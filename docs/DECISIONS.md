@@ -592,3 +592,34 @@ the same order and edit distance 0.0 for every region and for the whole page (CP
 76 s). A one-character change to the reference makes it fail (0.0278). The
 `reference_recognize.py` refactor (`load`/`recognize`) still reproduces the S3 reference
 token for token.
+
+## D-34 — UI crates and the renderer contract (2026-12-10)
+
+**Context:** T6.1 (SPEC §5 lists `indicatif`, `console`, `comfy-table` and `ratatui` as
+candidates).
+**Decision:**
+- **`console`** is the only UI crate. It covers TTY detection, terminal width, Windows VT
+  enabling, cursor movement and clearing, and display width of text. It was already compiled
+  in through `oar-ocr-vl` → `indicatif`, so it adds no build cost. New direct dependency
+  (major): `console` 0.16.
+- **Not `indicatif`:** it draws from its own thread and keeps its own state, so its output
+  cannot be snapshot-tested from scripted events (SPEC §5 requires that). The rich renderer
+  computes each frame as a pure function of the events seen and an injected time.
+- **Not `comfy-table`:** the summary table is small; a hand-written layout with
+  `console::measure_text_width` is enough.
+- **Not `ratatui`:** an inline viewport adds a large dependency for a few status lines.
+
+Contract: the `Renderer` methods are `render(event)`, `tick(now)` and `finish()`. `pump`
+feeds events and ticks the renderer whenever `tick_every` passes with no events (rich mode's
+spinner). `now` is the time since the run started, so tests pass fixed values.
+`TermInfo { is_tty, width }` is detected once and injected everywhere; unknown width counts
+as 80, and narrow means under 60.
+
+Mode rules (`choose_mode`):
+- `--progress json` always gives JSON, even with `-q`, so scripts keep their events.
+- Otherwise `-q` gives Quiet (errors only).
+- `rich` and `plain` are honoured as given.
+- `auto` is rich on a TTY and plain otherwise.
+
+Colour (`color_enabled`) is used only in rich mode, and never with `--no-color` or a
+non-empty `NO_COLOR`. Plain and JSON never contain ANSI codes.

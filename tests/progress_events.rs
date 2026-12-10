@@ -76,7 +76,7 @@ fn channel_delivers_events_in_order_to_the_renderer() {
         })
     };
     let mut recorder = RecordingRenderer::default();
-    pump(&rx, &mut recorder);
+    pump(&rx, &mut recorder, None);
     producer.join().unwrap();
     assert_eq!(recorder.events, events);
     assert!(

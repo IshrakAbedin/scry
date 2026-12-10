@@ -81,7 +81,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T6.1 | Choose UI crates (record the decision); renderer trait; TTY/NO_COLOR/width detection, injectable for tests | T2.6 | todo |
+| T6.1 | Choose UI crates (record the decision); renderer trait; TTY/NO_COLOR/width detection, injectable for tests | T2.6 | done |
 | T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | todo |
 | T6.3 | JSON-lines renderer; schema test | T6.1 | todo |
 | T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | todo |
@@ -415,3 +415,9 @@ mutation check fails it at 0.0278. `SCRY_MODEL_TESTS=1 scripts/check.sh` passes.
 - The JSON schema is documented (`docs/output-schema.md`).
 
 Next: M6 (terminal UI), starting with T6.1.
+
+**2026-12-10 — M6 started; T6.1 done (D-34).** Red: `E0432` for
+`scry::ui::{Mode, TermInfo, choose_mode, color_enabled, NARROW_WIDTH}`, `E0061` (pump arity)
+and `E0609` (no ticks field). Green: 6 tests covering auto/explicit/quiet modes; `NO_COLOR`
+(an empty value is ignored), `--no-color`, and no ANSI outside rich mode; the default width
+and narrow threshold; pump ticking while idle and finishing; pump without ticks.
