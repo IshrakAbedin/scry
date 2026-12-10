@@ -1,0 +1,6 @@
+# Normalise line endings in the repo: LF everywhere (bash scripts break on CRLF).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.onnx binary

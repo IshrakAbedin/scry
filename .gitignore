@@ -1,0 +1,35 @@
+# Rust
+/target/
+
+# Python (uv) — manifest + lockfile ARE committed; envs and caches are not
+/tools/.venv/
+/.uv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Models & native libraries (user-downloaded)
+/models/*
+!/models/README.md
+!/models/manifest.toml
+/vendor/
+
+# Build-time native downloads (ort, pdfium) — see .cargo/config.toml
+/.cache/
+
+# Outputs & scratch
+/out/
+/tmp/
+*.log
+
+# Snapshot review leftovers
+*.snap.new
+*.pending-snap
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Claude Code local (per-user) settings
+.claude/settings.local.json

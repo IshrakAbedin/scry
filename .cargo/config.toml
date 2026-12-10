@@ -1,0 +1,5 @@
+# Keep build-time native downloads inside the repo (git-ignored).
+# ort's build script honours ORT_CACHE_DIR; our own build.rs uses .cache/native.
+[env]
+ORT_CACHE_DIR = { value = ".cache/ort", relative = true }
+SCRY_NATIVE_CACHE_DIR = { value = ".cache/native", relative = true }

@@ -1,0 +1,3 @@
+# uv config for the tools/ project. Interpreter location can't be set here;
+# scripts/uv.sh sets UV_PYTHON_INSTALL_DIR (and UV_CACHE_DIR) to paths inside the repo.
+python-preference = "only-managed"

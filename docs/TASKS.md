@@ -1,0 +1,124 @@
+# Task board
+
+**This file is the source of truth for progress.** Update it in the same commit as the work.
+
+Status values: `todo` · `doing` · `done` · `blocked: <reason>` · `dropped: <reason>`
+Rules: one `doing` at a time. Every task is built with TDD (AGENTS.md §3) and committed
+after the verification gate (AGENTS.md §4) passes.
+
+Legend: **AC** = acceptance criteria · **Dep** = dependencies · 🔽 = needs a user download
+
+---
+
+## M0 — Bootstrap
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T0.1 | Confirm the project/binary name with the user (placeholder `pocr`); rename in docs if it changes | – | done |
+| T0.2 | `git init`; check that `.gitignore` is present and correct; initial commit of the bootstrap docs | T0.1 | done |
+| T0.3 | Check that `.cargo/config.toml` exists (sets `ORT_CACHE_DIR` to the repo-local `.cache/ort`); `cargo init --name <name>` (binary crate, edition 2024); split into `lib.rs` + thin `main.rs`; add `[lints]` (clippy `-D warnings` policy); add a smoke test asserting that `--version` works (via `assert_cmd`, added with `cargo add --dev`) | T0.2 | todo |
+| T0.4 | `scripts/uv.sh init --bare` (creates `tools/pyproject.toml`); `scripts/uv.sh python pin 3.12`; confirm that `scripts/uv.sh cache dir` and `scripts/uv.sh python dir` print paths **inside the repo**; `scripts/uv.sh add --dev pytest`; add a trivial passing `tools/tests/test_smoke.py`; check that `tools/.venv` and `.uv/` are ignored by git; commit `pyproject.toml` + `uv.lock` + `.python-version` | T0.2 | todo |
+| T0.5 | Add `scripts/check.sh` **and** `scripts/check.ps1` to run the full verification gate (§4); confirm that each exits non-zero when any step fails | T0.3, T0.4 | todo |
+
+**AC for M0:** clean clone, then `scripts/check.sh` passes; `git status` is clean; nothing
+has been written outside the repo, apart from the cargo registry cache.
+
+## M1 — Spikes (de-risk). Each spike ends with a go/no-go entry in DECISIONS.md
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | todo |
+| S2 🔽 | **Layout ONNX:** `tools/export_layout_onnx.py` exports PP-DocLayoutV3 to `models/pp-doclayoutv3.onnx` (watch for float64 sin/cos in the position embedding; fold it to a constant if needed); `tools/reference_layout.py` dumps reference boxes for the fixtures as JSON; Rust `ort` runs the ONNX model on CPU and matches the reference. Settle `ort` linking per AGENTS §8a: static (default `download-binaries`) for CPU, plus bundled provider dylibs (`copy-dylibs`) for CUDA; never system ORT or `load-dynamic` with a user path. Confirm that downloads land in `.cache/ort/`. Define the per-target EP feature matrix (Linux/Windows: cuda; macOS: coreml; Windows DirectML evaluated) and check for feature conflicts with `oar-ocr` | M0 | todo |
+| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.6** weights with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.6 does not load, record why and evaluate alternatives (patching, or a llama.cpp GGUF backend) | M0 | todo |
+| S4 | **GPU build portability:** build with the platform accelerator features (ORT EP + Candle CUDA/Metal); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
+| S5 | Spike review: summarise findings and propose any SPEC changes. **Stop for the user's approval** | S1–S4 | todo |
+
+## M2 — Core skeleton (no models)
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T2.1 | Domain types: `Document`, `Page`, `Region`, `RegionClass`, `BBox`, `Polygon`, `Content`, `Source`; serde round-trip tests | S5 | todo |
+| T2.2 | Error model (`thiserror`) and exit-code mapping as in SPEC §4; table-driven tests | T2.1 | todo |
+| T2.3 | CLI definition (clap derive) for all SPEC §4 flags and subcommands; parsing tests, including invalid combinations | T2.2 | todo |
+| T2.4 | Page-range parser (`1-3,7,10-`) with property-style edge-case tests | T2.3 | todo |
+| T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes | T2.3 | todo |
+| T2.6 | `ProgressEvent` enum and channel; a no-op renderer and a recording renderer for tests | T2.1 | todo |
+| T2.7 | Model locator: resolve paths (flag, then env, then default); `models/manifest.toml` format; sha256 verify; `scry models list/verify/where`; tests with temporary dirs | T2.3 | todo |
+| T2.8 | `scry doctor` built on probe traits; snapshot test of the plain output | T2.5, T2.7 | todo |
+
+## M3 — Ingest
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T3.1 | Fixture generator extended: PNG/JPEG (with EXIF rotation)/WebP/TIFF multi-page, a text PDF, a scanned-style PDF, and corrupt and empty files | T2.1 | todo |
+| T3.2 | Image ingest with EXIF orientation; tests for each format | T3.1 | todo |
+| T3.3 | PDF ingest: rendering at `--dpi`, page selection, text-layer extraction (gated on PDFium being present) | T3.1, S1 | todo |
+| T3.4 | Text-layer usability heuristic plus `--ocr auto|always|never`; decision recorded | T3.3 | todo |
+| T3.5 | Input discovery: multiple inputs, directories, `--recursive`, unsupported-type errors, partial-failure handling (exit code 3) | T3.2 | todo |
+
+## M4 — Layout
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T4.1 | `trait LayoutDetector` plus a fake implementation | T2.1 | todo |
+| T4.2 | Preprocessing (resize, normalise, tensor layout) checked against values dumped by the Python reference | S2 | todo |
+| T4.3 | Postprocessing: thresholds, mapping back to page coordinates, class mapping, reading order (unit-tested on synthetic tensors) | T4.1 | todo |
+| T4.4 | ORT detector wired up; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | T4.2, T4.3 | todo |
+
+## M5 — Recognition + assembly
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T5.1 | `trait Recognizer` plus a fake; mapping from region class to task prompt | T2.1 | todo |
+| T5.2 | `oar-ocr-vl` recognizer adapter (greedy decoding); gated test on crops | S3, T5.1 | todo |
+| T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | todo |
+| T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | todo |
+| T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | todo |
+| T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | todo |
+| T5.7 | Gated end-to-end parity test against the Python reference pipeline (edit distance ≤ 0.02) | T4.4, T5.2, T5.4 | todo |
+
+## M6 — Terminal UI
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T6.1 | Choose UI crates (record the decision); renderer trait; TTY/NO_COLOR/width detection, injectable for tests | T2.6 | todo |
+| T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | todo |
+| T6.3 | JSON-lines renderer; schema test | T6.1 | todo |
+| T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | todo |
+| T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | todo |
+| T6.6 | Rich output for `doctor` and `models` | T6.4, T2.8 | todo |
+
+## M7 — GPU + performance
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T7.1 | Real CUDA probes (ORT EP, Candle) feeding into T2.5; gated GPU tests | S4, T2.5 | todo |
+| T7.2 | Verify the CPU-only fallback with the same binary (scenario from S4) | T7.1 | todo |
+| T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | todo |
+| T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | todo |
+
+## M8 — Release
+
+| ID | Task | Dep | Status |
+|---|---|---|---|
+| T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled ONNX Runtime/PDFium libs + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | todo |
+| T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | todo |
+| T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | todo |
+| T8.3 | Final review pass against SPEC; update the spec version; tag only on the user's request | T8.2 | todo |
+
+---
+
+## Session notes / blockers
+
+<!-- Append dated notes: what was done, red→green evidence, blockers, downloads requested. -->
+
+**2026-12-10 — T0.1 done.** User chose the name `scry`. Renamed `pocr`→`scry` and
+`POCR_`→`SCRY_` across AGENTS.md, SPEC.md, MILESTONES.md, TASKS.md, models/README.md and
+.cargo/config.toml (D-5). Flattened the nested `pocr-bootstrap/pocr/` bootstrap into the repo
+root, keeping the newer top-level AGENTS.md. No git repo yet, so no commit; the work goes into
+the T0.2 initial commit. Next: T0.2.
+
+**2026-12-10 — T0.2 done.** `git init -b main`. Verified `.gitignore` with `git check-ignore`:
+`target/`, `tools/.venv/`, `.uv/`, `models/*` (except README/manifest), `vendor/`, `.cache/`,
+`.claude/settings.local.json` and `*.snap.new` are ignored; `.cargo/config.toml` and
+`tools/uv.toml` are tracked. Added `.gitattributes` forcing LF (D-6).

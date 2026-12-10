@@ -1,0 +1,63 @@
+# Decision log
+
+Append-only. Format: `## D-<n> — <title> (YYYY-MM-DD)`, then Context / Decision / Consequences.
+To revise a decision, add a new entry that supersedes the old one. Do not edit past entries.
+
+## D-1 — Language and core stack (2026-12-08)
+
+**Context:** A single-binary local OCR CLI with a polished terminal UI and automatic GPU/CPU
+selection, developed with the Claude Code CLI.
+**Decision:** Rust (stable, edition 2024). ONNX Runtime (`ort`) runs PP-DocLayoutV3;
+`oar-ocr-vl` (Candle) runs PaddleOCR-VL-1.6; `pdfium-render` handles PDFs. Python (uv,
+contained in `tools/`) is used only for build-time helpers and reference comparisons.
+**Consequences:** Every risky integration is verified first in M1 spikes. A llama.cpp/GGUF
+recognizer stays possible behind `trait Recognizer`.
+
+## D-2 — Dependency and download policy (2026-12-08)
+
+**Decision:** Rust dependencies are managed only through `cargo add/remove/update`; Python
+dependencies only through `uv add`. Agents never download model weights or native libraries;
+the user does, following the paths in `models/manifest.toml`.
+
+## D-3 — Cross-platform targets and native library bundling (2026-12-08)
+
+**Context:** The app must work on Windows, Linux and macOS without asking users to install
+ONNX Runtime or PDFium.
+**Decision:** Targets are Windows x86_64, Linux x86_64/aarch64, and macOS arm64. ONNX
+Runtime is statically linked (`ort` `download-binaries`) or, where an execution provider
+needs shared libraries, fetched by the build and bundled next to the binary
+(`copy-dylibs`). No system ORT, and no `ORT_DYLIB_PATH` for users. PDFium follows the same
+rule. Build caches live in `.cache/` inside the repo (`ORT_CACHE_DIR` set in
+`.cargo/config.toml`). The GPU driver and CUDA/cuDNN are not bundled; when they are
+absent, the app falls back to the CPU.
+**Consequences:** Execution-provider features are enabled per target. Releases are
+per-platform packages with bundled libraries and license notices. Spikes S1, S2 and S4
+verify this.
+
+## D-4 — Python helper project (2026-12-08)
+
+**Decision:** `uv` and `cargo` are preinstalled system tools. A separate uv project in
+`tools/` sits alongside the Rust crate for fixtures, model export, reference comparisons
+and other agent tasks. It is always invoked through `scripts/uv.{sh,ps1}` so that caches
+and interpreters stay in the repo.
+
+## D-5 — Project name `scry` (2026-12-10)
+
+**Context:** The bootstrap used the placeholder name `pocr` (task T0.1). The bootstrap files
+were also delivered nested in `pocr-bootstrap/pocr/`, next to a newer top-level `AGENTS.md`.
+**Decision:** The user chose `scry` as the project, crate and binary name. The env-var prefix
+becomes `SCRY_` (`SCRY_MODELS_DIR`, `SCRY_DEVICE`, `SCRY_MODEL_TESTS`, `SCRY_GPU_TESTS`,
+`SCRY_NATIVE_CACHE_DIR`). The bootstrap was flattened so the repo root is the top-level folder,
+keeping the newer `AGENTS.md` (which adds `vendor/` to §7).
+**Consequences:** `cargo init --name scry` in T0.3. Name availability on crates.io was not
+checked; check before any publish. The on-disk folder is still named `pocr`; renaming it is
+up to the user and does not affect the build.
+
+## D-6 — LF line endings via `.gitattributes` (2026-12-10)
+
+**Context:** The dev machine has `core.autocrlf=true`, which would check out `scripts/*.sh`
+with CRLF and break bash.
+**Decision:** A committed `.gitattributes` with `* text=auto eol=lf` (common binary types
+marked `binary`). This is repo-local and does not change any global git config.
+**Consequences:** Every text file has LF in the working tree on every OS. PowerShell reads
+LF scripts fine.
