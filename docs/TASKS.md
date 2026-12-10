@@ -70,7 +70,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | T5.1 | `trait Recognizer` plus a fake; mapping from region class to task prompt | T2.1 | done |
-| T5.2 | `oar-ocr-vl` recognizer adapter (greedy decoding); gated test on crops | S3, T5.1 | todo |
+| T5.2 | `oar-ocr-vl` recognizer adapter (greedy decoding); gated test on crops | S3, T5.1 | done |
 | T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | todo |
 | T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | todo |
 | T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | todo |
@@ -344,3 +344,9 @@ unit-tested without the model (T4.3). Next: M5, starting with T5.1.
 scry::recognize`. Green: 6 tests covering class→task for all 25 classes (the official mapping),
 the prompts, task output→typed Content, the fake answering per task and recording calls,
 the failing fake giving a recognize-stage error, and `Send + Sync`.
+
+**2026-12-10 — T5.2 done (D-27).** Red: `E0432 unresolved import scry::recognize::oar`; then
+`E0277 RefCell<TrimmableKvCache> cannot be shared between threads`, fixed with a `Mutex`.
+Green: 4 non-gated tests (edit-distance helper; our prompts equal oar's; the 4096 limit;
+an empty models dir gives exit 4) and 1 gated test (text and table crops through the
+production adapter: edit distance 0.0; table output is HTML). The spike test was superseded.

@@ -72,6 +72,17 @@ pub fn probe_system() -> Probes {
     Probes::default()
 }
 
+impl Device {
+    /// The device string the model backend (`oar-ocr-vl`) understands.
+    pub fn backend_name(self) -> String {
+        match self {
+            Device::Cpu => "cpu".to_owned(),
+            Device::Cuda { ordinal } => format!("cuda:{ordinal}"),
+            Device::Metal => "metal".to_owned(),
+        }
+    }
+}
+
 impl std::fmt::Display for Device {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

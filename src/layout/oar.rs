@@ -48,7 +48,7 @@ impl OarLayoutDetector {
     ) -> Result<Self, Error> {
         let dir = require(models_dir, &Manifest::builtin(), MODEL_DIR)?;
         let candle_device =
-            parse_device(&device_name(device)).map_err(|e| Error::GpuUnavailable {
+            parse_device(&device.backend_name()).map_err(|e| Error::GpuUnavailable {
                 reason: format!("{device}: {e}"),
             })?;
         let options = match post {
@@ -63,15 +63,6 @@ impl OarLayoutDetector {
             .with_score_threshold(threshold)
             .with_postprocess_options(options);
         Ok(Self { model })
-    }
-}
-
-/// The `oar-ocr-vl` device string for a selected `Device`.
-pub fn device_name(device: Device) -> String {
-    match device {
-        Device::Cpu => "cpu".to_owned(),
-        Device::Cuda { ordinal } => format!("cuda:{ordinal}"),
-        Device::Metal => "metal".to_owned(),
     }
 }
 

@@ -428,3 +428,26 @@ with the PaddleOCR-VL prompts ("OCR:", "Table Recognition:", "Formula Recognitio
 Seal recognition (a "Seal Recognition:" prompt exists) is left out, like the official
 default. It could become an option later. `content_for(task, output)` builds the typed
 `Content` (Text/Table html/Formula latex/Chart text/Figure).
+
+## D-27 — Production recognizer (2026-12-10)
+
+**Context:** T5.2 (SPEC §2.3).
+**Decision:** `recognize::oar::OarRecognizer::load(models_dir, device)` wraps
+`oar_ocr_vl::PaddleOcrVl`.
+- It runs `models::require` first (exit 4) and then the device check (exit 5), like
+  layout (D-25). `Device::backend_name()` now holds the device string for both adapters.
+- `recognize` calls `PaddleOcrVl::generate`: greedy argmax decoding plus the model's own task
+  post-processing (OTSL tables to HTML, `$$` wrappers stripped from formulas, trimming).
+- The limit is **4096 new tokens per region**, the official page parser's default.
+- `PaddleOcrVl` keeps its KV cache in a `RefCell` (it is `Send`, not `Sync`), so the
+  adapter holds it in a `Mutex`. Calls are serialised; parallelism comes from batching in
+  M7. Recovering from a poisoned lock is safe because `generate` clears the KV cache before
+  every prefill (checked in the oar-ocr-vl 0.11.2 source).
+- Charts: oar's document parser leaves chart recognition **off** by default ("matching
+  PaddleX"). SPEC §2.3 asks for chart → Chart, so scry follows the spec (D-26). Revisit if
+  chart output turns out poor or slow.
+**Verified:** on the S3 crops, production output equals the reference after the same
+post-processing (edit distance 0.0 for both text and table), and the table is HTML. Model
+load takes about 26 s and each crop 12–14 s on CPU in a release build. `tests/recognize_spike.rs`
+was superseded by `tests/recognize_backend.rs`. Shared test helpers moved to
+`tests/common/mod.rs`.

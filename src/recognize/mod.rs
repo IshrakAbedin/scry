@@ -1,6 +1,8 @@
 //! Region recognition (SPEC §2.3): PaddleOCR-VL behind the `Recognizer` trait, so tests use
 //! fakes and a different backend can be added without touching the pipeline.
 
+pub mod oar;
+
 use std::sync::Mutex;
 
 use image::RgbImage;
