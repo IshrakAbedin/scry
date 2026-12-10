@@ -807,3 +807,32 @@ features** instead of `--all-features`, because `cuda` cannot build without the 
 
 **Not run** (no suitable hardware or toolchain): the `cuda` build, the GPU-vs-CPU layout
 test, and Metal (compile-checked only in CI on macOS).
+
+## D-42 — Release packaging (2026-12-10)
+
+**Context:** T8.1 (SPEC §8 package layout).
+**Decision:** `scripts/release.{sh,ps1}` build with a new **`dist` profile** (inherits
+release; fat LTO, `codegen-units = 1`, stripped symbols). It is kept separate from
+`release` so that `cargo test --release` stays reasonably fast to build. They assemble
+`dist/scry[-cuda]-<version>-<host triple>/` with:
+- the binary and the bundled PDFium library;
+- `LICENSES/`: `PDFium-LICENSE` from the pinned archive; `THIRD-PARTY-CRATES.md`, generated
+  by `tools/third_party.py` from `cargo metadata --filter-platform <host>` (normal
+  dependencies only, transitively, with declared license and repository); `MODELS.md`
+  (weights not included, links to the model cards);
+- `models/README.md` and `README.md`.
+
+bash produces a `.tar.gz` and PowerShell a `.zip`. `--cuda`/`-Cuda` builds the separate
+CUDA package (D-40), with `CUDA_COMPUTE_CAP` defaulting to 80.
+
+**Smoke test** (on by default): copy the package to a fresh temporary folder whose path
+has spaces and non-ASCII characters, then run:
+- `--version`;
+- `doctor` with an empty models directory, which must exit 4 and report PDFium `ok`;
+- a text-layer PDF, which must produce output.
+
+**build.rs fix:** cargo sets `PROFILE=release` for custom profiles, so the profile folder
+is now found as the parent of `build/` in `OUT_DIR`. `dist/` is git-ignored.
+
+**Open for the user:** scry itself has no license yet (no `LICENSE` file, no `license`
+field). Choose one before publishing.

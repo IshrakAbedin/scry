@@ -101,7 +101,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled PDFium library + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | todo |
+| T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled PDFium library + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | done |
 | T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | todo |
 | T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | todo |
 | T8.3 | Final review pass against SPEC; update the spec version; tag only on the user's request | T8.2 | todo |
@@ -505,3 +505,20 @@ T7.2 is deferred to the user's GPU machines.
 the i7-8750H (`layout-page.png` 95.2 s, `scanned-1page.pdf` 136.7 s, text-layer PDF
 0.02 s). The GPU rows and T7.2 wait for the user's GPU machines. M7 is otherwise complete
 (T7.1 and T7.3 are done).
+
+**2026-12-10 — T8.1 done (D-42).** The user asked to finalise the CPU version; the GPU parts
+of M7 stay deferred. Red:
+- `tools/tests/test_third_party.py` failed to import (no module yet);
+- `cargo build --profile dist` warned "could not locate the release output folder", and
+  `target/dist` had no PDFium.
+
+Green:
+- 2 pytest cases;
+- the build.rs fix (PDFium now in `target/dist`; the debug build unchanged);
+- `scripts/release.sh` and `scripts/release.ps1` both build, package and pass the smoke
+  test from a temporary path with spaces and non-ASCII characters. The binary is 13 MB,
+  stripped.
+
+Negative check: without `pdfium.dll` in the package, doctor reports `MISSING PDFium`, so the
+smoke test's `ok PDFium` check fails as intended. The `--cuda` option was written but not
+run.

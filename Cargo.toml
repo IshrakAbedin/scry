@@ -52,3 +52,11 @@ oar-ocr-vl = { version = "0.11.2", features = ["metal"] }
 [features]
 cuda = ["cuda-probe", "oar-ocr-vl/cuda", "candle-core/cuda"]
 cuda-probe = ["dep:cudarc"]
+
+# Release packages (scripts/release.{sh,ps1}; D-42): the release profile plus whole-program
+# LTO and stripped symbols. Kept separate so `cargo test --release` stays quick to build.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

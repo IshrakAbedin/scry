@@ -121,19 +121,21 @@ fn fetch_and_extract(asset: &PdfiumAsset, lib_dir: &Path) -> BuildResult<()> {
 /// The profile directory that holds the final binary (`target/<profile>/`), plus its `deps/`
 /// when present (older layouts put test executables there).
 ///
-/// Found by walking up from OUT_DIR to the directory named after the profile. This works for
-/// both the classic layout (`target/<profile>/build/<pkg>-<hash>/out`) and the newer build-dir
-/// layout (`target/<profile>/build/<pkg>/<hash>/out`). If `build.build-dir` points outside
-/// the target dir, nothing is found: we warn, and debug builds fall back to the cache path.
+/// Found by walking up from OUT_DIR to the nearest `build` directory: its parent is the
+/// profile directory, in both the classic layout (`target/<profile>/build/<pkg>-<hash>/out`)
+/// and the newer build-dir layout (`target/<profile>/build/<pkg>/<hash>/out`). The `PROFILE`
+/// variable cannot be used, as it says `release` for custom profiles such as `dist`. If
+/// `build.build-dir` points outside the target dir, nothing is found: we warn, and debug
+/// builds fall back to the cache path.
 fn profile_dirs() -> BuildResult<Vec<PathBuf>> {
     let out_dir = PathBuf::from(env::var("OUT_DIR")?);
-    let profile = env::var("PROFILE")?;
     let Some(profile_dir) = out_dir
         .ancestors()
-        .find(|dir| dir.file_name().is_some_and(|name| *name == *profile))
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
     else {
         println!(
-            "cargo:warning=could not locate the {profile} output folder from OUT_DIR; \
+            "cargo:warning=could not locate the profile output folder from OUT_DIR; \
              PDFium was not copied next to the binary"
         );
         return Ok(Vec::new());

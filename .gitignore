@@ -33,3 +33,6 @@ __pycache__/
 
 # Claude Code local (per-user) settings
 .claude/settings.local.json
+
+# Release packages (scripts/release.*)
+/dist/
