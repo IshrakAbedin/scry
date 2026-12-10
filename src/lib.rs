@@ -6,4 +6,6 @@ pub mod cli;
 pub mod device;
 pub mod document;
 pub mod error;
+pub mod events;
 pub mod ingest;
+pub mod ui;
