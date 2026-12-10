@@ -1,0 +1,3 @@
+# unwrap()/expect() are allowed in tests (AGENTS.md §8).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

@@ -61,3 +61,13 @@ with CRLF and break bash.
 marked `binary`). This is repo-local and does not change any global git config.
 **Consequences:** Every text file has LF in the working tree on every OS. PowerShell reads
 LF scripts fine.
+
+## D-7 — `clap` (derive) for the CLI; lint policy (2026-12-10)
+
+**Context:** T0.3 needs `--version`; SPEC §4 needs subcommands and many flags.
+**Decision:** `clap` with the `derive` feature (major dependency), added now instead of in T2.3
+because it is the natural way to implement `--version`. Lints: `unsafe_code = "deny"` (not
+`forbid`, so a documented local `#[allow]` stays possible for native-library glue),
+`clippy::all`, and `unwrap_used`/`expect_used` as warnings. `clippy.toml` allows them in tests.
+The gate's `-D warnings` turns every warning into an error.
+**Consequences:** Library code must use `?` and `thiserror` errors, never unwrap.

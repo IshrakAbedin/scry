@@ -1,0 +1,5 @@
+//! `scry`: local, offline document OCR (PaddleOCR-VL pipeline).
+//!
+//! The library never prints; only the CLI layer renders output (AGENTS.md §8).
+
+pub mod cli;
