@@ -247,3 +247,14 @@ T2.5/T2.7, so the tests never touch process-wide env vars. Usage errors (exit 2)
 `--layout-threshold` outside 0..=1. `bin_name` is fixed to `scry`, so help text is the same on
 every OS. A directory as the single input without `--output` is checked after discovery
 (T3.5). Until the run path exists, valid invocations print "not implemented yet" and exit 1.
+
+## D-17 — Page selection semantics (2026-12-10)
+
+**Context:** T2.4. `--pages` applies to every input in a batch, and documents differ in length.
+**Decision:** The syntax is comma-separated items `a`, `a-b` or `a-` (1-based, inclusive),
+with whitespace allowed and overlaps and any order accepted. The result is sorted and
+deduplicated. Rejected: empty selections or items, page 0, reversed ranges, a missing start
+(`-3`), and non-numbers. Rejections are usage errors (exit 2) through clap's value parser.
+Pages past a document's end are ignored, so `--pages 1-3` works on a 2-page file. If a
+selection matches no page of a document, that is an error for that document. Property tests
+use `proptest` (dev-dependency).

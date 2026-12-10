@@ -10,6 +10,8 @@ use std::path::PathBuf;
 use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
+use crate::ingest::pages::PageRanges;
+
 /// Local, offline document OCR for images and PDFs.
 #[derive(Debug, Parser)]
 #[command(
@@ -67,7 +69,7 @@ pub struct RunArgs {
     pub device: Option<DeviceArg>,
     /// Pages to parse, 1-based: e.g. `1-3,7,10-`.
     #[arg(long, value_name = "RANGES")]
-    pub pages: Option<String>,
+    pub pages: Option<PageRanges>,
     /// Resolution for rendering PDF pages.
     #[arg(long, value_name = "N", default_value_t = 200,
           value_parser = clap::value_parser!(u32).range(MIN_DPI..=MAX_DPI))]

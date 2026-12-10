@@ -1,3 +1,4 @@
-//! Inputs: image decoding, PDF rendering and text layers.
+//! Inputs: image decoding, PDF rendering, text layers and page selection.
 
+pub mod pages;
 pub mod pdfium;

@@ -76,7 +76,7 @@ fn every_main_option_parses() {
     assert_eq!(run.output, Some(PathBuf::from("out dir")));
     assert_eq!(run.format, FormatArg::Json);
     assert_eq!(run.device, Some(DeviceArg::Gpu));
-    assert_eq!(run.pages.as_deref(), Some("1-3,7,10-"));
+    assert_eq!(run.pages, Some("1-3,7,10-".parse().unwrap()));
     assert_eq!(run.dpi, 300);
     assert_eq!(run.ocr, OcrArg::Never);
     assert!(run.recursive && run.save_figures);
