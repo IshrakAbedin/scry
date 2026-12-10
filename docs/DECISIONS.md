@@ -171,3 +171,49 @@ actionable message; `scry doctor` reports the GPU, its compute capability and th
 requirement. CUDA builds must set `CUDA_COMPUTE_CAP` explicitly (≥ 80), not rely on
 `nvidia-smi` on the build machine. S4 checks that such a binary starts and runs on CPU on a
 machine with an older GPU, which this dev machine is.
+
+## D-13 — S4 result: deferred to GPU hardware; linking risk recorded (2026-12-10)
+
+**Context:** Spike S4 (GPU build portability). The dev machine has only a pre-Ampere GPU
+(GTX 1060, compute capability 6.1; see D-12) and no Mac, so check (a), "an accelerated
+machine uses the GPU", cannot run here. A local CUDA build would compile `candle-flash-attn`
+and the CUDA kernels (slow), and CUDA 12.9 may reject Visual Studio 2026 (v18) as the nvcc
+host compiler. The agent chose this (user delegated the call).
+**Finding (from manifests, not yet from a build):** `candle-core` 0.11 enables `cudarc`
+0.19.10 with `dynamic-linking`, so the CUDA libraries (driver, cuBLAS, cuRAND, NVRTC) are
+linked at load time. If that holds, a `cuda` build **will not start** on a machine without
+those libraries, which would break SPEC §3's "one package that runs without CUDA". `cudarc`'s
+own default is runtime loading with `fallback-dynamic-loading`; whether our crate can select
+it despite Candle's choice (feature unification) is unverified.
+**Decision:** S4 has a written finding instead of a test (M1 allows this). Its checks move to
+T7.1 and T7.2, to run on an Ampere-or-newer NVIDIA machine and in CI (T8.1b):
+(a) both stages use the GPU; (b) the same binary starts and runs on CPU when the CUDA libraries
+are absent, and on a pre-Ampere GPU; (c) the binary plus bundled libraries are relocatable.
+If (b) fails: try runtime loading in `cudarc` first. On Windows, delay-loaded DLLs
+(`/DELAYLOAD`) are an alternative. Otherwise ship two packages (`scry` with CUDA and
+`scry-cpu`) as SPEC §3 already allows. Metal (macOS) uses system frameworks and has no such
+issue.
+**Go/no-go:** **GO with risk.** CPU is proven on Windows (S1–S3). GPU packaging is the main
+open risk, and it is isolated in M7.
+
+## D-14 — S5 spike review (2026-12-10)
+
+| Spike | Result | Evidence |
+|---|---|---|
+| S1 PDFium | GO (Windows x86_64) | Pinned chromium/8179 fetched by build.rs, sha256-verified, bundled; render + text tests (D-8) |
+| S2 Layout | GO (CPU) | Native PP-DocLayoutV4 equals the transformers reference (8/8 regions, within 0.01 px) (D-10) |
+| S3 Recognizer | GO (CPU) | Native PaddleOCR-VL-1.8 is token-identical to the transformers reference (D-11) |
+| S4 GPU portability | GO with risk, deferred | Pre-Ampere GPUs use the CPU (D-12); CUDA load-time linking risk, checks moved to T7.1/T7.2 (D-13) |
+
+**Spec changes already approved:** v0.2 (native Rust, 1.8 + V4; D-9) and the compute
+capability ≥ 8.0 rule (D-12).
+**Proposed, needing approval:** none to the SPEC itself. Notes for later tasks:
+1. **T3.3:** fix PDFium discovery for release-build test executables (D-8 open point) before
+   any PDF test runs in `--release`.
+2. **T4.3:** choose the layout post-processing for the pipeline. Proposal: `oar-ocr-vl`'s
+   PaddleX-equivalent filtering (its V4 default, which matches the official pipeline). The
+   S2 parity test keeps comparing raw output.
+3. **T7.x:** the D-13 fallback order (runtime loading, then delay-load, then two packages).
+4. Only Windows x86_64 has been exercised. Linux and macOS first build in CI (T8.1b); consider
+   moving T8.1b's gate-only CI job earlier, right after M2.
+**Next:** M2 (core skeleton, no models), starting with T2.1, once the user approves.

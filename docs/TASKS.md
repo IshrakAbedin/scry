@@ -30,8 +30,8 @@ has been written outside the repo, apart from the cargo registry cache.
 | S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | done |
 | S2 🔽 | **Layout (native):** load PP-DocLayoutV4 from `models/pp-doclayoutv4/` with `oar-ocr-vl` (`PpDocLayoutV4`, Candle) on CPU; run it on fixture pages. `tools/reference_layout.py` runs the official Python model and dumps reference boxes as JSON; Rust output matches it (IoU ≥ 0.95, same class, same reading order). Check `oar-ocr-vl` for conflicts with our deps (`image`, `pdfium-render`) and that it builds without network access at build time | M0 | done |
 | S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.8** from `models/paddleocr-vl-1.8/` with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.8 does not load, record why and evaluate alternatives (1.6, or a llama.cpp GGUF backend) | M0 | done |
-| S4 | **GPU build portability:** build with the platform accelerator features (`oar-ocr-vl` `cuda` on Windows/Linux, `metal` on macOS, enabled per target); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
-| S5 | Spike review: summarise findings and propose any SPEC changes. **Stop for the user's approval** | S1–S4 | todo |
+| S4 | **GPU build portability:** build with the platform accelerator features (`oar-ocr-vl` `cuda` on Windows/Linux, `metal` on macOS, enabled per target); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | done: written finding, checks moved to T7.1/T7.2 (D-13) |
+| S5 | Spike review: summarise findings and propose any SPEC changes. **Stop for the user's approval** | S1–S4 | blocked: review written (D-14), waiting for user approval |
 
 ## M2 — Core skeleton (no models)
 
@@ -93,7 +93,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | T7.1 | Real accelerator probes (Candle CUDA/Metal) feeding into T2.5; gated GPU tests | S4, T2.5 | todo |
-| T7.2 | Verify the CPU-only fallback with the same binary (scenario from S4) | T7.1 | todo |
+| T7.2 | Verify on real hardware the S4 checks (D-13): same binary runs on CPU without CUDA libraries and on a pre-Ampere GPU; relocatable with bundled libs. If not: runtime loading, then /DELAYLOAD, then two packages | T7.1 | todo |
 | T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | todo |
 | T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | todo |
 
@@ -198,3 +198,9 @@ per-stage hybrid. S4 waits for this decision.
 
 **2026-12-10 — D-12 (user):** accept CPU fallback for NVIDIA GPUs below compute capability 8.0.
 SPEC §3 and T2.5 updated.
+
+**2026-12-10 — S4 closed with a written finding (D-13); S5 review written (D-14).** No local
+CUDA build: the dev GPU is pre-Ampere, and the build is slow and may not accept VS 2026.
+Found that Candle links CUDA at load time (`cudarc` `dynamic-linking`), a risk for
+"one package runs without CUDA"; checks moved to T7.1/T7.2. **Waiting for user approval of
+D-14 before M2.**
