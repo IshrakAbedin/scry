@@ -233,3 +233,17 @@ corners in any order, but deserialisation rejects inverted boxes. Coordinates an
 New major dependency: `serde` (derive), the standard for this.
 **Consequences:** Run metadata (model versions, devices, timings) and `schema_version` are
 added in T5.5 together with `docs/output-schema.md`.
+
+## D-16 — CLI parsing rules (2026-12-10)
+
+**Context:** T2.3 (SPEC §4).
+**Decision:** clap derive, with the main command's `<INPUT>...` next to the `doctor` and
+`models [list|verify|where]` subcommands (`models` alone means `list`). `--models-dir`,
+`--progress`, `--no-color`, `-q` and `-v` are global. `--device` and `--models-dir` are plain
+`Option`s: env fallbacks (`SCRY_DEVICE`, `SCRY_MODELS_DIR`) are resolved by pure functions in
+T2.5/T2.7, so the tests never touch process-wide env vars. Usage errors (exit 2) also cover:
+`-q` with `-v`; more than one input without `--output`; `--save-figures` without `--output`;
+`--dpi` outside 50..=1200 (below 50 text is unreadable, above 1200 pages get huge);
+`--layout-threshold` outside 0..=1. `bin_name` is fixed to `scry`, so help text is the same on
+every OS. A directory as the single input without `--output` is checked after discovery
+(T3.5). Until the run path exists, valid invocations print "not implemented yet" and exit 1.

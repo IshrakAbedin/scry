@@ -39,7 +39,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T2.1 | Domain types: `Document`, `Page`, `Region`, `RegionClass`, `BBox`, `Polygon`, `Content`, `Source`; serde round-trip tests | S5 | done |
 | T2.2 | Error model (`thiserror`) and exit-code mapping as in SPEC §4; table-driven tests | T2.1 | done |
-| T2.3 | CLI definition (clap derive) for all SPEC §4 flags and subcommands; parsing tests, including invalid combinations | T2.2 | todo |
+| T2.3 | CLI definition (clap derive) for all SPEC §4 flags and subcommands; parsing tests, including invalid combinations | T2.2 | done |
 | T2.4 | Page-range parser (`1-3,7,10-`) with property-style edge-case tests | T2.3 | todo |
 | T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes (probes include CUDA compute capability; < 8.0 counts as unusable, D-12) | T2.3 | todo |
 | T2.6 | `ProgressEvent` enum and channel; a no-op renderer and a recording renderer for tests | T2.1 | todo |
@@ -216,3 +216,9 @@ import scry::error`. Green: `scry::error::{Error, ExitStatus}`, with table-drive
 six codes, error → status mapping, batch outcome (`for_batch`: all ok 0, mixed 3, all failed 1),
 a hint for missing models, and clap usage errors exiting with 2. `main.rs` maps errors to exit
 codes once T2.3 adds the run path.
+
+**2026-12-10 — T2.3 done (D-16).** Red: `tests/cli_parse.rs` failed with `E0432` (missing
+`scry::cli` types and `parse_from`). First green run found two clap issues, both fixed:
+a global flag before a subcommand counted as a conflict (`args_conflicts_with_subcommands`
+removed), and `--layout-threshold -0.1` was read as a flag (`allow_negative_numbers`).
+7 parse tests, including invalid combinations, exit 2, and help lists every option.
