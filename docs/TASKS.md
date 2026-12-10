@@ -62,7 +62,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T4.1 | `trait LayoutDetector` plus a fake implementation | T2.1 | done |
 | T4.2 | Preprocessing (resize, normalise, tensor layout) checked against values dumped by the Python reference | S2 | dropped: preprocessing happens inside `oar-ocr-vl` (D-9); parity is checked end to end in T4.4 |
-| T4.3 | Mapping `oar-ocr-vl` layout output to domain `Region`s: thresholds, page coordinates, class mapping, reading order (unit-tested on synthetic detector output) | T4.1 | todo |
+| T4.3 | Mapping `oar-ocr-vl` layout output to domain `Region`s: thresholds, page coordinates, class mapping, reading order (unit-tested on synthetic detector output) | T4.1 | done |
 | T4.4 | `oar-ocr-vl` PP-DocLayoutV4 detector wired up behind `LayoutDetector`; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | S2, T4.3 | todo |
 
 ## M5 — Recognition + assembly
@@ -319,3 +319,11 @@ Next: M4, T4.1. The PaddleX post-processing choice for T4.3 is still open (see S
 model's label, score and pixel box in reading order; mapping to domain types is T4.3. Three tests:
 the fake returns its regions and records page sizes; a failing fake gives
 `Error::Inference { stage: "layout" }`; the trait works as a `Send + Sync` trait object.
+
+**2026-12-10 — T4.3 done (D-24).** The user asked for the best recommendation on S5 item 2,
+and D-24 records it: PaddleX-equivalent post-processing in production, raw output in the
+parity test. Red: `E0432 unresolved imports scry::layout::{DEFAULT_LAYOUT_THRESHOLD,
+LayoutRegion, to_layout_regions}`. Green: 7 example tests covering order, the inclusive
+threshold, the default 0.3, clipping and normalising, dropping degenerate/off-page/NaN boxes,
+the unknown-label error, and every V4 label mapping; plus 1 proptest (output is always on
+the page, non-empty, above the threshold, and numbered 1..n).

@@ -362,3 +362,29 @@ since it would repeat for every file.
 **Open:** "several inputs need `--output`" is checked in `cli::validate` on the raw inputs.
 A single directory that expands to several files must get the same check when the run is
 wired up (T6.x).
+
+## D-24 — Layout post-processing and mapping to domain regions (2026-12-10)
+
+**Context:** T4.3 (SPEC §2.2) and the open S5 question about which post-processing the
+pipeline uses. The user asked for the best recommendation.
+**Decision (post-processing):** production uses **`oar-ocr-vl`'s PaddleX-equivalent
+filtering** (`LayoutPostprocessOptions::paddlex()`, its V4 default). It applies same-class and
+cross-class NMS, containment and overlap filtering, image-area limits and inline-formula removal,
+which mirrors the official PaddleOCR-VL pipeline that PP-DocLayoutV4's thresholds were tuned
+for. Raw output contains near-duplicates: on the S2 fixture the title is also reported as
+`doc_title` at 0.35. Each duplicate would be recognised twice, which costs a full VLM call and
+repeats the text in the output. The S2 parity test keeps comparing **raw** output, because
+`reference_layout.py` (transformers) has no PaddleX filtering. The backend test in T4.4
+also checks that filtered output is a duplicate-free subset of raw output.
+**Decision (mapping):** `layout::to_layout_regions(raw, page, threshold)` is pure:
+- The threshold is inclusive (`score >= threshold`). The default is
+  `DEFAULT_LAYOUT_THRESHOLD = 0.3`, from the reference config and the same as oar's default.
+- Non-finite scores and coordinates are dropped. Corners are normalised, boxes are clipped
+  to the page image, and boxes left with no area are dropped.
+- Page coordinates are rendered-image pixels (D-15), so no rescaling is needed.
+- An **unknown label is an error** (`Error::Inference`, stage `layout`, pointing to
+  `scry models verify`) rather than silently dropped content. It means the model files do
+  not match this build.
+- The model's reading order is kept and renumbered 1..n after filtering.
+- Polygons are not filled: `PpDocLayoutV4::detect` returns enclosing rectangles. Deformation
+  and rectification (SPEC §2.2) are out of scope for v0.1.
