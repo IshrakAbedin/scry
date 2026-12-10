@@ -152,3 +152,37 @@ fn recognition_batches_only_on_gpus() {
     assert_eq!(recognition_batch_size(Device::Cuda { ordinal: 0 }), 4);
     assert_eq!(recognition_batch_size(Device::Metal), 4);
 }
+
+// T8.3: -v/-vv turn on diagnostics on stderr (SPEC §4; AGENTS.md §8; D-44).
+#[test]
+fn verbose_flags_log_diagnostics_to_stderr() {
+    let pdf = common::fixture("text-3page.pdf");
+    let stderr_for = |flags: &[&str]| {
+        let out = assert_cmd::Command::cargo_bin("scry")
+            .unwrap()
+            .args(flags)
+            .arg(&pdf)
+            .args(["--pages", "1", "--progress", "plain"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert!(
+            !String::from_utf8_lossy(&out.stdout).contains("INFO"),
+            "logs never reach stdout"
+        );
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let quiet = stderr_for(&[]);
+    assert!(
+        !quiet.contains("INFO") && !quiet.contains("DEBUG"),
+        "{quiet}"
+    );
+    let info = stderr_for(&["-v"]);
+    assert!(info.contains("INFO") && info.contains("device"), "{info}");
+    assert!(!info.contains("DEBUG"), "{info}");
+    let debug = stderr_for(&["-vv"]);
+    assert!(
+        debug.contains("DEBUG") && debug.contains("text layer"),
+        "{debug}"
+    );
+}

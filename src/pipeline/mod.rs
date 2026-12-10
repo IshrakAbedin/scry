@@ -192,7 +192,10 @@ impl<'a> Pipeline<'a> {
             let source = match self.options.ocr {
                 OcrMode::Always => PageSource::Ocr,
                 mode => step(sink, file, number, Step::TextLayer, || {
-                    Ok(choose(mode, &pdf.text_layer(number)?.usability()))
+                    let stats = pdf.text_layer(number)?;
+                    let source = choose(mode, &stats.usability());
+                    tracing::debug!(page = number, ?stats, ?source, "text layer checked");
+                    Ok(source)
                 })?,
             };
             let page = match source {
@@ -256,6 +259,7 @@ impl<'a> Pipeline<'a> {
                     .map(|&(i, task)| (crop(image, &regions[i].bbox), task))
                     .collect();
                 let texts = self.recognizer.recognize_batch(&items)?;
+                tracing::debug!(page = number, crops = items.len(), "recognized a batch");
                 if texts.len() != items.len() {
                     return Err(Error::Inference {
                         stage: "recognize",

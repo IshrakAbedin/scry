@@ -1,6 +1,9 @@
 # scry — Specification
 
-Status: **draft v0.2** (v0.2: native Rust models, PaddleOCR-VL-1.8 + PP-DocLayoutV4; D-9). Changes need the user's approval and an entry in `DECISIONS.md`.
+Status: **v0.3**. Changes need the user's approval and an entry in `DECISIONS.md`.
+- v0.2: native Rust models, PaddleOCR-VL-1.8 + PP-DocLayoutV4 (D-9).
+- v0.3: matches the v1 implementation (T8.3, D-44). There is a separate CUDA package
+  (D-40), and the UI crates are decided (D-34, D-38).
 
 ## 1. Goal
 
@@ -48,8 +51,8 @@ input file(s)
 ### 2.2 Layout
 
 - Model: PP-DocLayoutV4 (safetensors, `PaddlePaddle/PP-DocLayoutV4_safetensors`), with
-  model-supplied reading order. V4 can also predict page deformation, which can be used to
-  rectify crops of photographed or skewed pages.
+  model-supplied reading order. V4 can also predict page deformation; rectifying crops of
+  photographed or skewed pages with it is not part of v1.
 - Runtime: native Rust through `oar-ocr-vl` (`PpDocLayoutV4`, Candle), on the same device
   as the recognizer (§3). No ONNX Runtime and no ONNX export step (D-9).
 - It sits behind `trait LayoutDetector`, so another backend can be swapped in later.
@@ -114,10 +117,14 @@ input file(s)
   separately, so per-stage placement can be added later without a schema change.
 - Selection logic is a pure function of (requested device, probe results). It is fully
   unit-tested with fake probes.
-- Build: one release package per platform. On Linux and Windows, it is built with CUDA
-  support and must still **run on machines with no NVIDIA driver or CUDA** (CUDA loaded
-  dynamically; CPU fallback). Spike S4 verifies this. If it turns out to be impossible,
-  ship two packages (`scry` and `scry-cpu`) and record the decision.
+- Build: **two packages** (D-40). Candle links the CUDA libraries at load time, so a CUDA
+  binary cannot start without the NVIDIA driver and CUDA runtime.
+  - `scry`: the default build. It uses the CPU, plus Metal on macOS, and runs on every
+    machine.
+  - `scry-cuda`: Windows and Linux x86_64, built with `--features cuda` and
+    `CUDA_COMPUTE_CAP` ≥ 80. It needs the NVIDIA driver and the CUDA 12 runtime.
+  The probes use the CUDA driver API (device name and compute capability) and Candle's
+  Metal device.
 
 ## 4. CLI contract
 
@@ -161,8 +168,10 @@ Inspired by the Claude Code CLI: calm and informative, never noisy.
 - The UI is driven **only** by `ProgressEvent`s from the core library. Every renderer is
   snapshot-tested with `insta` against scripted event sequences.
 
-Candidate crates, decided during M6: `indicatif`, `console`, `comfy-table`, and optionally
-`ratatui` in inline-viewport mode.
+Crates (decided in M6): `console` for terminal facts, colour and width. The renderers, the
+summary table and the error boxes are hand-written on top of it (D-34, D-38). The
+`doctor` and `models` reports use the same plain/rich rules on stdout (D-39). `-v` switches
+rich progress to plain lines, so that log lines do not tear the live area (D-44).
 
 ## 6. Quality targets (v1)
 
@@ -172,7 +181,8 @@ Candidate crates, decided during M6: `indicatif`, `console`, `comfy-table`, and 
   on ingest).
 - Performance (measured, not gated): record pages per second on CPU and GPU in
   `docs/BENCHMARKS.md`.
-- Startup: `scry --help` returns in under 100 ms (no models loaded).
+- Startup: `scry --help` returns in under 100 ms (no models loaded). Measured: about 12 ms
+  for the packaged Windows binary.
 
 ## 7. Model files (downloaded by the user, never by the agent)
 
@@ -187,12 +197,14 @@ Exact files, sizes and checksums are recorded in `models/manifest.toml` once the
 
 - **Targets:** Windows x86_64 (MSVC), Linux x86_64 and aarch64 (glibc), macOS arm64.
 - **Models run in native Rust** (Candle, through `oar-ocr-vl`). There is no ONNX Runtime.
-  Candle's CUDA and Metal backends are enabled per target with cargo features. Whether a
-  CUDA build still starts on a machine without CUDA is verified in S4.
+  Metal is enabled for every macOS build. CUDA is the opt-in `cuda` feature, built as a
+  separate package (§3, D-40).
 - **PDFium:** a pinned prebuilt shared library fetched by `build.rs` (sha256-checked) and
   bundled next to the binary (D-8).
 - **Not bundled:** the GPU driver and the CUDA/cuDNN runtime. Their absence means CPU
   fallback, and `scry doctor` explains it.
-- **Release package layout:** `scry[.exe]` + bundled shared libraries (if any) +
-  `LICENSES/` (third-party notices for PDFium, Candle, model licenses, etc.) + `models/README.md`.
-  Models are not included.
+- **Release package layout** (`scripts/release.{sh,ps1}`, D-42): `scry[.exe]` + the
+  bundled PDFium library + `LICENSES/` (PDFium license, generated list of third-party
+  crates, model notice) + `models/README.md` + `README.md`. Models are not included. Each
+  package is smoke-tested from a fresh folder. CI builds it on every target
+  (`.github/workflows/ci.yml`, D-43).

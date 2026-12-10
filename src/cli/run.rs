@@ -66,7 +66,14 @@ impl<T> Lazy<T> {
         if let Some(model) = self.cell.get() {
             return Ok(model);
         }
+        let start = std::time::Instant::now();
         let model = (self.load)(&self.models_dir, self.device, self.threshold)?;
+        tracing::info!(
+            model = std::any::type_name::<T>().rsplit("::").next().unwrap_or("model"),
+            device = %self.device,
+            elapsed = ?start.elapsed(),
+            "model loaded"
+        );
         Ok(self.cell.get_or_init(|| model))
     }
 }
@@ -118,9 +125,18 @@ where
 {
     let device_env = std::env::var("SCRY_DEVICE").ok();
     let requested = requested_device(args.device, device_env.as_deref())?;
-    let plan = select(requested, &probe_system())?;
+    let probes = probe_system();
+    tracing::debug!(?requested, ?probes, "device probe");
+    let plan = select(requested, &probes)?;
+    tracing::info!(
+        layout = %plan.layout,
+        recognize = %plan.recognize,
+        reason = plan.cpu_reason.as_deref().unwrap_or("-"),
+        "device selected"
+    );
 
     let entries = discover(&args.inputs, args.recursive);
+    tracing::info!(inputs = entries.len(), "inputs discovered");
     if args.output.is_none() && entries.len() > 1 {
         return Err(Error::Usage(format!(
             "the inputs expand to {} files; add --output <DIR> to write one file per input",

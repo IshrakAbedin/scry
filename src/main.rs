@@ -20,6 +20,7 @@ fn main() -> ExitCode {
         // Prints help/version (exit 0) or the usage error (exit 2).
         Err(err) => err.exit(),
     };
+    init_logging(cli.global.verbose);
     let models_dir = models_dir(cli.global.models_dir.as_deref());
 
     let status = match cli.command {
@@ -50,6 +51,22 @@ fn main() -> ExitCode {
         None => run_documents(&cli, &models_dir),
     };
     ExitCode::from(status.code())
+}
+
+/// Diagnostics on stderr (AGENTS.md §8; D-44): warnings by default, `-v` info, `-vv` debug.
+/// Never on stdout, which carries only document output.
+fn init_logging(verbose: u8) {
+    let level = match verbose {
+        0 => tracing::Level::WARN,
+        1 => tracing::Level::INFO,
+        _ => tracing::Level::DEBUG,
+    };
+    tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .with_target(false)
+        .init();
 }
 
 /// Plain or rich for stdout reports; rich needs a VT-capable terminal (or `--progress rich`).
@@ -84,7 +101,10 @@ fn run_documents(cli: &Cli, models_dir: &Path) -> ExitStatus {
     let mut mode = choose_mode(cli.global.progress, cli.global.quiet, &term);
     // Rich mode redraws with escape sequences. On Windows this call also switches the console
     // to VT processing; where that is impossible (legacy consoles, TERM=dumb) use plain lines.
-    if mode == Mode::Rich && !console::Term::stderr().features().colors_supported() {
+    // Log lines would tear the redrawn live area, so `-v` also switches rich mode to plain.
+    if mode == Mode::Rich
+        && (cli.global.verbose > 0 || !console::Term::stderr().features().colors_supported())
+    {
         mode = Mode::Plain;
     }
     let no_color_env = std::env::var("NO_COLOR").ok();

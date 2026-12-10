@@ -865,3 +865,41 @@ hand.
 - `scripts/release.sh` expands its empty feature array safely under `set -u` in bash older
   than 4.4.
 - `scripts/release.sh` is now executable in git.
+
+## D-44 — Final review: verbose diagnostics; SPEC v0.3 (2026-12-10)
+
+**Context:** T8.3, the review of the implementation against SPEC v0.2.
+**Gap found and fixed:** `-v/--verbose` was parsed but did nothing. Now `tracing` with a
+`tracing-subscriber` fmt layer writes to **stderr** without ANSI:
+- by default, warnings only;
+- `-v` adds info: the device selected (and why), the input count, and each model load with
+  its time;
+- `-vv` adds debug: the probe results, each PDF page's text-layer statistics and decision,
+  and each recognition batch.
+
+Logs never reach stdout. In rich mode, `-v` switches progress to plain lines, because log
+lines would tear the redrawn live area.
+
+**Checked and in line with the SPEC:**
+- the CLI options, commands and exit codes (and the README, by test);
+- the output formats, including merged-cell tables kept as HTML;
+- the UI modes;
+- the reference parity (edit distance 0.0 on the fixture page);
+- robustness fixtures;
+- startup: `--help` takes about 12 ms (target < 100 ms).
+
+**SPEC v0.3 records what was built:**
+- two packages, `scry` and `scry-cuda`, replacing S4's single-package hope (D-40);
+- the UI crates decided;
+- V4 page-deformation rectification is not part of v1;
+- the release layout and CI.
+
+The user approved the two-package direction on 2026-12-10.
+
+**Open after v1** (the user's GPU work):
+- T7.2: run the CUDA package on Ampere-or-newer hardware;
+- the GPU rows in BENCHMARKS.md and the GPU batch size (D-41);
+- the CUDA CI job;
+- Metal on real hardware;
+- a license for scry itself;
+- the v0.1.0 tag, only on request.
