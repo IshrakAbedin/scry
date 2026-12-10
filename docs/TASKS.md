@@ -186,3 +186,12 @@ stands in for the red step: a corrupted table reference made it fail with
 New: `tools/reference_recognize.py`, `tests/fixtures/crop-{text,table}.png` plus reference
 JSON, `tests/recognize_spike.rs`. Fixed a release-only `unused_mut` warning in `bind()`.
 Next: S4 (GPU build portability).
+
+**2026-12-10 — S4 pre-check (not started; needs a user decision).** Dev machine: GTX 1060
+Max-Q (compute capability 6.1), driver 566.36, CUDA 12.9; `cl.exe` is not on PATH. The
+`oar-ocr-vl` README says its `cuda` feature's custom kernels, and `candle-flash-attn`, need
+compute capability ≥ 8.0 (Ampere or newer). They are compiled for the oldest GPU that
+`nvidia-smi` detects at build time. So pre-Ampere NVIDIA GPUs, including this machine's,
+would run on CPU under D-9. Options for the user: accept CPU fallback below sm80;
+investigate Candle CUDA without `oar-ocr-vl`'s `cuda` feature (generic kernels); or a
+per-stage hybrid. S4 waits for this decision.
