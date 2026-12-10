@@ -84,7 +84,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T6.1 | Choose UI crates (record the decision); renderer trait; TTY/NO_COLOR/width detection, injectable for tests | T2.6 | done |
 | T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | done |
 | T6.3 | JSON-lines renderer; schema test | T6.1 | done |
-| T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | todo |
+| T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | done |
 | T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | todo |
 | T6.6 | Rich output for `doctor` and `models` | T6.4, T2.8 | todo |
 
@@ -433,3 +433,18 @@ Green: 5 tests covering one line per event and none for ticks; a reviewed 23-lin
 `v` and `event` on every line; every event name and key documented (all 9 kinds); the
 run-level error line (exit_code 5 with the doctor hint). Manual check: `--progress json`
 gives JSON lines on stderr for a real run and for `--device gpu` (exit 5).
+
+**2026-12-10 — T6.4 done (D-37).** Red: `E0432 scry::ui::rich`. During green, the narrow
+snapshot showed the status line truncated to the bar with the counts lost. Fixed: narrow
+drops the bar and long paths are shortened from the left (new test). My first width test
+also measured committed lines, which may wrap by design; it now checks live lines only.
+Green: 7 tests:
+- reviewed snapshots of the mid-run screen (status, tree, bars), the final screen (only
+  committed lines), and the narrow mid-run screen (no tree; counts kept);
+- live lines fit 40, 70 and 100 columns;
+- colour codes only when enabled;
+- ticks animate the spinner.
+
+`main` wires rich mode with an 80 ms tick and falls back to plain without VT support. Not
+yet verified on a real interactive terminal: the agent's shell captures stderr through a
+pipe. The user should check it visually.

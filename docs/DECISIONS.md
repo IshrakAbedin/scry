@@ -662,3 +662,33 @@ use the plain renderer.
   either way.
 - A test collects every event name and key from the scripted run, which covers all 9 event
   kinds, and fails if any is undocumented.
+
+## D-37 — Rich renderer (2026-12-10)
+
+**Context:** T6.4 (SPEC §5).
+**Decision:** `ui::rich::RichRenderer` keeps two kinds of output.
+- **Committed lines** are printed once and stay: the header (`scry <version> · <devices>`,
+  then the models with their 7-character revisions), notes, `✓ path · N pages, M regions →
+  output · time` or `✗ message` plus the hint, and a one-line summary (T6.5 replaces it with
+  the table and boxes). They are never truncated, so the terminal may wrap them.
+- **The live area** is redrawn in place on every event and tick:
+  - a status line: spinner, path, page bar, `done/total pages`, elapsed time;
+  - below it, a `⎿` tree for the current page: a ✓ label and time for finished steps, a
+    spinner for the running one, and a region bar while recognising.
+  - Redrawing means cursor up by the previous line count, `\r`, then clear to the end of
+    the screen.
+  - Live lines are truncated to width − 1 so they never wrap, which would break the
+    cursor-up redraw.
+  - Under 60 columns the tree and bar are dropped. A long path is shortened from the left
+    (`…/report.pdf`) so the counts and time stay visible.
+  - The tree is cleared when a page is assembled; the live area is cleared on `finish`.
+- **Time comes from an injected clock** (`Box<dyn Fn() -> Duration>`): `main` uses an
+  `Instant`, tests use a manual clock. The spinner has 10 braille frames at 80 ms, and `main`
+  ticks it every 80 ms while idle.
+- **Unicode** (⎿ ✓ ✗ ━ braille) is always used in rich mode. Windows 11's terminal renders it.
+- **When rich mode is used:** `main` calls `console`'s `colors_supported()`, which on
+  Windows also switches the console to VT processing. Where that fails (legacy console,
+  `TERM=dumb`, a pipe with `--progress rich`) the run falls back to plain lines. Colour
+  additionally follows `color_enabled` (D-34).
+- **Tests** interpret the byte stream with a small virtual screen (`tests/common/screen.rs`)
+  and snapshot what is visible.

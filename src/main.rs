@@ -1,16 +1,18 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use scry::cli::{Cli, Command, models_cmd, parse_from, run};
 use scry::doctor::{SystemProbes, build_report};
 use scry::error::{Error, ExitStatus};
 use scry::events::ProgressEvent;
-use scry::models::resolve_models_dir;
+use scry::models::{Manifest, resolve_models_dir};
 use scry::ui::doctor::render_plain;
 use scry::ui::json::{JsonRenderer, run_error_json};
 use scry::ui::plain::PlainRenderer;
-use scry::ui::{Mode, Renderer, TermInfo, choose_mode, pump};
+use scry::ui::rich::{RichOptions, RichRenderer};
+use scry::ui::{Mode, Renderer, TermInfo, choose_mode, color_enabled, pump};
 
 fn main() -> ExitCode {
     let cli = match parse_from(std::env::args_os()) {
@@ -57,11 +59,19 @@ fn report_error(err: &Error) -> ExitStatus {
 /// renderer has finished, so the two never interleave.
 fn run_documents(cli: &Cli, models_dir: &Path) -> ExitStatus {
     let term = TermInfo::detect();
-    let mode = choose_mode(cli.global.progress, cli.global.quiet, &term);
+    let mut mode = choose_mode(cli.global.progress, cli.global.quiet, &term);
+    // Rich mode redraws with escape sequences. On Windows this call also switches the console
+    // to VT processing; where that is impossible (legacy consoles, TERM=dumb) use plain lines.
+    if mode == Mode::Rich && !console::Term::stderr().features().colors_supported() {
+        mode = Mode::Plain;
+    }
+    let no_color_env = std::env::var("NO_COLOR").ok();
+    let color = color_enabled(mode, cli.global.no_color, no_color_env.as_deref());
     let (tx, rx) = mpsc::channel::<ProgressEvent>();
     let renderer = std::thread::spawn(move || {
-        let mut renderer = make_renderer(mode);
-        pump(&rx, renderer.as_mut(), None);
+        let mut renderer = make_renderer(mode, color, term);
+        let tick = (mode == Mode::Rich).then_some(Duration::from_millis(SPINNER_TICK_MS));
+        pump(&rx, renderer.as_mut(), tick);
     });
     let result = run::run(&cli.run, models_dir, &mut std::io::stdout().lock(), &tx);
     drop(tx);
@@ -77,13 +87,33 @@ fn run_documents(cli: &Cli, models_dir: &Path) -> ExitStatus {
     }
 }
 
-fn make_renderer(mode: Mode) -> Box<dyn Renderer> {
+const SPINNER_TICK_MS: u64 = 80;
+
+fn make_renderer(mode: Mode, color: bool, term: TermInfo) -> Box<dyn Renderer> {
     let version = env!("CARGO_PKG_VERSION");
     match mode {
         Mode::Quiet => Box::new(PlainRenderer::new(std::io::stderr(), true, version)),
+        Mode::Plain => Box::new(PlainRenderer::new(std::io::stderr(), false, version)),
         Mode::Json => Box::new(JsonRenderer::new(std::io::stderr())),
-        // The rich renderer (T6.4) replaces this.
-        Mode::Rich | Mode::Plain => Box::new(PlainRenderer::new(std::io::stderr(), false, version)),
+        Mode::Rich => {
+            let models = Manifest::builtin()
+                .models
+                .iter()
+                .map(|m| format!("{} {}", m.dir, &m.revision[..m.revision.len().min(7)]))
+                .collect();
+            let options = RichOptions {
+                version: version.to_owned(),
+                models,
+                color,
+                width: term.columns(),
+            };
+            let start = Instant::now();
+            Box::new(RichRenderer::new(
+                std::io::stderr(),
+                options,
+                Box::new(move || start.elapsed()),
+            ))
+        }
     }
 }
 

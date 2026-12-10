@@ -1,0 +1,8 @@
+---
+source: tests/ui_rich.rs
+expression: shown
+---
+scry 0.1.0 · CPU
+  PP-DocLayoutV4 129c3f7 · PaddleOCR-VL-1.8 104b2c0
+  note: NVIDIA GeForce GTX 1060 has compute capability 6.1; scry needs 8.0 or newer
+⠇ docs/report.pdf 0/2 pages · 2.3s

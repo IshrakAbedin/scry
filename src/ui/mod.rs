@@ -11,6 +11,7 @@ pub mod doctor;
 pub mod format;
 pub mod json;
 pub mod plain;
+pub mod rich;
 
 use crate::events::ProgressEvent;
 
