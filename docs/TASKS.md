@@ -576,3 +576,8 @@ file-scope `#[path]` attributes that resolve step by step; it fails on the old c
 **2026-12-10 — CI round 2 (D-46).** Linux ARM: FP16 target feature for aarch64 Linux; the
 README states the CPU requirement. macOS: the CLI tests follow the real probe (Metal on
 Macs). run_cli passes 10 of 10 here. The ARM and macOS fixes are only verifiable in CI.
+
+**2026-12-10 — Branch rule (D-47).** v0.1.0 was packaged on all four platforms. From now
+on, work happens on `dev`, created from `main` at v0.1.0. CI runs the gate only on `dev`;
+packaging runs for `main`, `v*` tags and manual runs. Next: the user's GPU work (T7.2, T7.4
+GPU half) on `dev`.

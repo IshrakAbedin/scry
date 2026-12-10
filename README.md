@@ -140,7 +140,9 @@ stdout carries only document output; progress, logs and errors go to stderr. So
 See `AGENTS.md` (workflow and rules), `docs/SPEC.md`, `docs/TASKS.md` and
 `docs/DECISIONS.md`. The verification gate is `scripts/check.sh` (or `scripts/check.ps1`).
 Set `SCRY_MODEL_TESTS=1` to include the model tests and `SCRY_GPU_TESTS=1` for the GPU
-step. CI is in `.github/workflows/ci.yml`.
+step. Development happens on the `dev` branch, and `main` holds releases. CI
+(`.github/workflows/ci.yml`) runs the gate on every platform for each push and pull request,
+and builds release packages only for `main`, `v*` tags and manual runs.
 
 ## License
 

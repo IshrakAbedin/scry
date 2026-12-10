@@ -939,3 +939,16 @@ passed, and two platforms failed.
 
 Neither fix can be verified on the Windows dev machine (no aarch64 target installed, no
 Mac). The next CI run checks them.
+
+## D-47 — `dev` branch for development; packaging only for releases (2026-12-10)
+
+**Decision (user):** all future work happens on a `dev` branch, created from `main` at
+`v0.1.0`. `main` holds releases and receives merges from `dev` only when the user asks for
+a release.
+
+CI runs the gate on every platform for pushes to `dev` and `main` and for pull requests.
+The `package` job runs only for pushes to `main`, `v*` tags and manual runs. So a `dev`
+push never packages.
+
+AGENTS.md §1 and §4, the README and the workflow header state this. Pushing still happens
+only when the user asks, and only the branch or tag they name.

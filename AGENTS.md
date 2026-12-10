@@ -22,6 +22,10 @@ Read these before doing anything else:
 
 - At the start of **every** session, read `docs/TASKS.md`, then run `git status` and
   `git log --oneline -15`. Do not rely on chat history or memory for project state.
+- **All development happens on the `dev` branch** (D-47). Check that `dev` is checked out
+  before changing anything; if not, switch to it (`git switch dev`). Never commit to
+  `main` directly: `main` holds releases and receives merges from `dev` only when the user
+  asks for a release.
 - If `docs/TASKS.md` and the code disagree, trust the code and the git history. Fix
   `TASKS.md` in a separate commit that explains the discrepancy.
 - Work on **one task at a time**. Take the first `todo` task whose dependencies are `done`,
@@ -110,7 +114,10 @@ Commit rules:
 - Update `docs/TASKS.md` (status and notes) **in the same commit** as the work.
 - Never use `--no-verify`, never force-push, never rewrite pushed history, and never commit
   secrets, model weights, `.venv/`, or `target/`.
-- Do not push unless the user asks you to.
+- Commit on `dev` (§1). Do not push unless the user asks you to, and then push only the
+  branch (and tag) they asked for.
+- CI (`.github/workflows/ci.yml`): pushes to `dev` and pull requests run **only the gate**
+  on every platform. Packaging runs only for `main`, `v*` tags and manual runs.
 - If the gate fails and you cannot fix it within the task's scope, do not commit. Mark the
   task `blocked` in `TASKS.md` with the reason, and tell the user.
 
