@@ -1,0 +1,144 @@
+//! T5.6 (part 2): `scry <inputs>` end to end through the CLI (SPEC §2.4, §4; D-32).
+//! Native-text PDFs need no models, so these run in the normal gate; model paths are
+//! exercised by exit-code checks with an empty models directory.
+
+mod common;
+
+use std::fs;
+use std::path::Path;
+
+use assert_cmd::Command;
+use common::fixture;
+use predicates::prelude::*;
+use serde_json::Value;
+
+fn scry(models_dir: &Path) -> Command {
+    let mut cmd = Command::cargo_bin("scry").unwrap();
+    cmd.arg("--models-dir")
+        .arg(models_dir)
+        .env_remove("SCRY_DEVICE")
+        .env_remove("SCRY_MODELS_DIR");
+    cmd
+}
+
+#[test]
+fn native_pdf_to_markdown_on_stdout_without_loading_models() {
+    let empty = tempfile::tempdir().unwrap();
+    scry(empty.path())
+        .arg(fixture("text-3page.pdf"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("<!-- page 1 -->\n\nPage 1 of 3"))
+        .stdout(predicate::str::contains("<!-- page 3 -->\n\nPage 3 of 3\n"));
+}
+
+#[test]
+fn json_and_text_formats_with_page_selection() {
+    let empty = tempfile::tempdir().unwrap();
+    let out = scry(empty.path())
+        .arg(fixture("text-3page.pdf"))
+        .args(["--format", "json"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(json["schema_version"], 1);
+    assert_eq!(json["pages"].as_array().unwrap().len(), 3);
+    assert_eq!(json["pages"][1]["regions"][0]["source"], "native");
+    assert_eq!(json["run"]["devices"]["layout"], "cpu");
+
+    scry(empty.path())
+        .arg(fixture("text-3page.pdf"))
+        .args(["--format", "txt", "--pages", "2"])
+        .assert()
+        .success()
+        .stdout("Page 2 of 3\n");
+}
+
+#[test]
+fn output_directory_gets_one_file_per_input_with_unique_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let other = tmp.path().join("other");
+    fs::create_dir_all(&other).unwrap();
+    fs::copy(fixture("text-3page.pdf"), other.join("text-3page.pdf")).unwrap();
+    let out_dir = tmp.path().join("out dir");
+    scry(tmp.path())
+        .arg(fixture("text-3page.pdf"))
+        .arg(other.join("text-3page.pdf"))
+        .arg("-o")
+        .arg(&out_dir)
+        .assert()
+        .success()
+        .stdout("");
+    let first = fs::read_to_string(out_dir.join("text-3page.md")).unwrap();
+    assert!(first.contains("Page 2 of 3"));
+    assert!(out_dir.join("text-3page-2.md").is_file());
+}
+
+#[test]
+fn a_bad_input_is_a_partial_failure_and_the_rest_is_written() {
+    let tmp = tempfile::tempdir().unwrap();
+    let out_dir = tmp.path().join("out");
+    scry(tmp.path())
+        .arg(fixture("text-3page.pdf"))
+        .arg(fixture("corrupt.pdf"))
+        .arg("-o")
+        .arg(&out_dir)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("corrupt.pdf"));
+    assert!(out_dir.join("text-3page.md").is_file());
+    assert!(!out_dir.join("corrupt.md").exists());
+}
+
+#[test]
+fn a_directory_expanding_to_several_files_needs_an_output_directory() {
+    let tmp = tempfile::tempdir().unwrap();
+    let docs = tmp.path().join("docs");
+    fs::create_dir_all(&docs).unwrap();
+    fs::copy(fixture("text-3page.pdf"), docs.join("a.pdf")).unwrap();
+    fs::copy(fixture("text-1page.pdf"), docs.join("b.pdf")).unwrap();
+    scry(tmp.path())
+        .arg(&docs)
+        .arg("--recursive")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--output"));
+}
+
+#[test]
+fn missing_models_are_exit_4_with_instructions() {
+    let empty = tempfile::tempdir().unwrap();
+    scry(empty.path())
+        .arg(fixture("marker.png"))
+        .assert()
+        .code(4)
+        .stderr(predicate::str::contains("scry models where"));
+    scry(empty.path())
+        .arg(fixture("text-3page.pdf"))
+        .args(["--ocr", "always"])
+        .assert()
+        .code(4);
+}
+
+#[test]
+fn gpu_request_without_a_gpu_is_exit_5() {
+    let empty = tempfile::tempdir().unwrap();
+    scry(empty.path())
+        .arg(fixture("text-3page.pdf"))
+        .args(["--device", "gpu"])
+        .assert()
+        .code(5)
+        .stderr(predicate::str::contains("doctor"));
+}
+
+#[test]
+fn quiet_failure_output_still_reports_errors() {
+    let empty = tempfile::tempdir().unwrap();
+    scry(empty.path())
+        .arg(fixture("notes.txt"))
+        .arg("-q")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("not a supported input"));
+}

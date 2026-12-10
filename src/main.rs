@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use scry::cli::{Command, models_cmd, parse_from};
+use scry::cli::{Command, models_cmd, parse_from, run};
 use scry::doctor::{SystemProbes, build_report};
-use scry::error::ExitStatus;
+use scry::error::{Error, ExitStatus};
+use scry::events::{FileOutcome, ProgressEvent, ProgressSink};
 use scry::models::resolve_models_dir;
 use scry::ui::doctor::render_plain;
 
@@ -34,15 +35,49 @@ fn main() -> ExitCode {
             print!("{}", render_plain(&report));
             report.exit_status()
         }
-        // Document parsing arrives in M5.
-        None => not_implemented("document parsing"),
+        None => {
+            let sink = StderrReport {
+                quiet: cli.global.quiet,
+            };
+            match run::run(&cli.run, &models_dir, &mut std::io::stdout().lock(), &sink) {
+                Ok(status) => status,
+                Err(err) => report_error(&err),
+            }
+        }
     };
     ExitCode::from(status.code())
 }
 
-fn not_implemented(what: &str) -> ExitStatus {
-    eprintln!("scry: {what} is not implemented yet");
-    ExitStatus::Failure
+fn report_error(err: &Error) -> ExitStatus {
+    eprintln!("scry: {err}");
+    if let Some(hint) = err.hint() {
+        eprintln!("  {hint}");
+    }
+    err.exit_status()
+}
+
+/// Minimal progress reporting until the M6 renderers: failures always, notes unless `-q`.
+/// Everything goes to stderr; stdout carries document output only.
+struct StderrReport {
+    quiet: bool,
+}
+
+impl ProgressSink for StderrReport {
+    fn emit(&self, event: ProgressEvent) {
+        match event {
+            ProgressEvent::FileFinished {
+                outcome: FileOutcome::Failed { message, hint },
+                ..
+            } => {
+                eprintln!("scry: {message}");
+                if let Some(hint) = hint {
+                    eprintln!("  {hint}");
+                }
+            }
+            ProgressEvent::Note { message } if !self.quiet => eprintln!("scry: note: {message}"),
+            _ => {}
+        }
+    }
 }
 
 /// `--models-dir`, else `SCRY_MODELS_DIR`, else `models/` next to the binary. Debug builds

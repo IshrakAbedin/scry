@@ -543,3 +543,26 @@ with `/` separators. T5.6 creates them.
   file).
 - The shared HTML-table reader is now `output::markdown::html_table_rows`, which returns plain
   cell text. Escaping is applied per writer.
+
+## D-32 — The document run in the CLI (2026-12-10)
+
+**Context:** T5.6 part 2 (SPEC §2.4, §4).
+**Decision:** `cli::run::run(&RunArgs, models_dir, stdout, sink)` does the following, in order:
+1. Device: flag, then `SCRY_DEVICE`, then auto; `select` gives exit 5 for an unusable
+   `--device gpu`.
+2. Discovery (D-23). **More than one resulting file without `--output` is a usage error
+   (exit 2)**, which closes the D-23 open item for directories.
+3. `-o` directory: created if missing; failure is `Error::Output`.
+4. Emits `RunStarted` and, for auto→CPU, a `Note` with the reason.
+5. **Models load lazily**, on the first page that needs them (`Lazy<T>` behind both
+   traits). A run over native-text PDFs never loads them and works even with an empty
+   models directory. A missing model therefore shows up at the first page that needs it,
+   as exit 4, which stops the batch (D-23).
+6. `run_batch` with the pipeline. Each document is written to stdout (single input, no `-o`)
+   or to `OutputNames` paths (D-31). `--save-figures` passes the planned figures target.
+   Per-file JSON metadata includes that file's elapsed time.
+
+Run-level errors (usage, GPU, output directory) return `Err`, and `main` prints
+`scry: <error>` plus the hint and exits with the error's code. Until the M6 renderers exist,
+`main`'s `StderrReport` sink prints per-file failures (always) and notes (unless `-q`) to
+stderr. stdout carries only document output.

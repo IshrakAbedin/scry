@@ -74,7 +74,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | done |
 | T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | done |
 | T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | done |
-| T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | in progress |
+| T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | done |
 | T5.7 | Gated end-to-end parity test against the Python reference pipeline (edit distance ≤ 0.02) | T4.4, T5.2, T5.4 | todo |
 
 ## M6 — Terminal UI
@@ -386,3 +386,18 @@ OutputNames}` and `scry::pipeline::FigureTarget`. Green: 7 tests:
 
 Part 2 (still to do) wires the run into the CLI: stdout versus `-o`, writing files, and
 exit codes.
+
+**2026-12-10 — T5.6 done (D-31, D-32).** Part 2 red: 8 `tests/run_cli.rs` cases failed
+(the binary still said "not implemented"). Green: all 8 pass:
+- native PDF to Markdown on stdout with an empty models dir (no model load);
+- JSON and txt with `--pages`;
+- `-o` with two same-stem inputs (`text-3page.md`, `text-3page-2.md`, nothing on stdout);
+- a corrupt input giving exit 3 while the good file is still written;
+- a directory expanding to 2 files without `-o` giving exit 2;
+- an image or `--ocr always` with no models giving exit 4 with the hint;
+- `--device gpu` giving exit 5;
+- `-q` still reporting errors.
+
+Manual check: the release binary on `layout-page.png` with the real models gives correct
+Markdown (heading, 3 paragraphs, a pipe table, the page number left out) in about 99 s on
+CPU.
