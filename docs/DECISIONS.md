@@ -286,3 +286,18 @@ only, not sha256, because hashing about 2 GB takes several seconds. The report s
 points to `scry models verify`. `ingest::pdfium::locate()` finds the library without loading
 it. `device::probe_system()` reports no GPU backend until the accelerator features exist
 (T7.1). Snapshots (`insta`) use fake probes, so they are the same on every OS.
+
+## D-20 — Image ingest (2026-12-10)
+
+**Context:** T3.2 (SPEC §2.1).
+**Decision:** `ingest::image::load_image_pages` reads the file, detects the format from its
+content (`image::guess_format`), and decodes PNG/JPEG/WebP/BMP with `image` (features now
+`png,jpeg,webp,bmp,tiff`, still without default features; see D-8). The orientation from
+`ImageDecoder::orientation()` is applied immediately. TIFF goes through the `tiff` crate
+directly (the same version `image` uses), because `image` only decodes the first frame:
+every page is returned, 8-bit RGB/RGBA/Gray/GrayA and 16-bit RGB/Gray are converted to RGB,
+and each page's Orientation tag is honoured. Other TIFF colour types are a clear per-file
+error. All failures are `Error::Input` (exit 1 per file) naming the file: empty file,
+unreadable, unsupported format, decode error.
+**Consequences:** Whole files are read into memory. That is fine for documents; revisit if
+very large TIFFs show up.
