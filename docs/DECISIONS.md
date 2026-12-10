@@ -71,3 +71,30 @@ because it is the natural way to implement `--version`. Lints: `unsafe_code = "d
 `clippy::all`, and `unwrap_used`/`expect_used` as warnings. `clippy.toml` allows them in tests.
 The gate's `-D warnings` turns every warning into an error.
 **Consequences:** Library code must use `?` and `thiserror` errors, never unwrap.
+
+## D-8 — PDFium: pinned prebuilt shared library, fetched by build.rs and bundled (2026-12-10)
+
+**Context:** Spike S1. AGENTS.md §8a prefers static linking. The standard prebuilt source,
+`bblanchon/pdfium-binaries`, ships only shared libraries. A static PDFium is a large C++
+build for each of our four targets.
+**Decision:** Use `pdfium-render` 0.9.7 (default `pdfium_latest` = chromium/8179) with the
+matching pinned release `chromium/8179` of bblanchon/pdfium-binaries. `build.rs` downloads the
+target's `.tgz` (build-dependencies `ureq`, `sha2`, `flate2`, `tar`), verifies the sha256 pinned
+in `build/pdfium_assets.rs`, and extracts the library and `LICENSE` to
+`.cache/native/pdfium/chromium-8179/<asset>/`. It then copies the library into the target
+profile directory next to the binary. At runtime `ingest::pdfium::bind()` loads it by explicit
+path: the executable's folder, `deps/`'s parent, and in debug builds only the repo cache path
+(baked in as `SCRY_PDFIUM_DEV_LIB_DIR`). It never uses a system install. The cache path is
+needed because Cargo 1.100's build-dir layout puts test executables under
+`target/<profile>/build/<pkg>/<hash>/out/`. A sha256 mismatch or failed download fails the
+build with a clear message. Targets without a pinned asset only get a build warning.
+Also: `image` is added with `default-features = false` (feature `png`). image 0.25.10's
+default features need `exr ^1.74`, which is missing from the index, and the formats are chosen
+in M3 anyway.
+**Consequences:** The first build needs network access (about 4 MB); later builds are offline.
+The release package (T8.1) must ship the library and PDFium's `LICENSE` next to the binary.
+`cargo test --release` would not have the dev fallback; revisit if needed. Only Windows x86_64
+has been verified locally. The other three targets are pinned but unverified until CI (T8.1b)
+or S4.
+**Go/no-go:** **GO.** On Windows x86_64, PDFium renders a fixture page to RGB (612×792 at
+72 dpi, pixels checked) and extracts its text layer.

@@ -27,7 +27,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | todo |
+| S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | done |
 | S2 🔽 | **Layout ONNX:** `tools/export_layout_onnx.py` exports PP-DocLayoutV3 to `models/pp-doclayoutv3.onnx` (watch for float64 sin/cos in the position embedding; fold it to a constant if needed); `tools/reference_layout.py` dumps reference boxes for the fixtures as JSON; Rust `ort` runs the ONNX model on CPU and matches the reference. Settle `ort` linking per AGENTS §8a: static (default `download-binaries`) for CPU, plus bundled provider dylibs (`copy-dylibs`) for CUDA; never system ORT or `load-dynamic` with a user path. Confirm that downloads land in `.cache/ort/`. Define the per-target EP feature matrix (Linux/Windows: cuda; macOS: coreml; Windows DirectML evaluated) and check for feature conflicts with `oar-ocr` | M0 | blocked: waiting for models/pp-doclayoutv3-src/ |
 | S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.6** weights with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.6 does not load, record why and evaluate alternatives (patching, or a llama.cpp GGUF backend) | M0 | blocked: waiting for models/paddleocr-vl-1.6/ |
 | S4 | **GPU build portability:** build with the platform accelerator features (ORT EP + Candle CUDA/Metal); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
@@ -150,3 +150,13 @@ Sizes and sha256 values recorded in `models/manifest.toml`. Finding to raise at 
 PP-DocLayoutV2/V3/V4 natively in Candle (chosen by the checkpoint's `model_type`). Its default is
 PaddleOCR-VL-1.8 + PP-DocLayoutV4. This might make the ONNX layout export unnecessary.
 SPEC unchanged pending user decision.
+
+**2026-12-10 — S1 done (GO, D-8).** Red: `tools/tests/test_make_fixtures.py` failed with
+`FileNotFoundError: ...tools\make_fixtures.py`; `tests/pdfium_spike.rs` failed with
+`error[E0432]: unresolved import scry::ingest`. Green: `tools/make_fixtures.py` writes the
+deterministic `tests/fixtures/text-1page.pdf` (647 bytes); `build.rs` fetches and verifies
+PDFium chromium/8179; `scry::ingest::pdfium` binds it, renders page 1 to RGB (612×792 at
+72 dpi, black box and white background pixels checked) and extracts "Hello scry 12345".
+A deliberately wrong pinned sha256 fails the build (exit 101) and extracts nothing. Not a
+gated test: the build guarantees the library, so the test always runs. Only verified on
+Windows x86_64 so far.
