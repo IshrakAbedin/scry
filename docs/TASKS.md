@@ -52,7 +52,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T3.1 | Fixture generator extended: PNG/JPEG (with EXIF rotation)/WebP/TIFF multi-page, a text PDF, a scanned-style PDF, and corrupt and empty files | T2.1 | done |
 | T3.2 | Image ingest with EXIF orientation; tests for each format | T3.1 | done |
-| T3.3 | PDF ingest: rendering at `--dpi`, page selection, text-layer extraction (gated on PDFium being present) | T3.1, S1 | todo |
+| T3.3 | PDF ingest: rendering at `--dpi`, page selection, text-layer extraction (gated on PDFium being present) | T3.1, S1 | done |
 | T3.4 | Text-layer usability heuristic plus `--ocr auto|always|never`; decision recorded | T3.3 | todo |
 | T3.5 | Input discovery: multiple inputs, directories, `--recursive`, unsupported-type errors, partial-failure handling (exit code 3) | T3.2 | todo |
 
@@ -280,3 +280,13 @@ import scry::ingest::image`. Green: 7 tests: PNG/BMP/WebP/EXIF-6 JPEG all give t
 120×80 marker; the 3-page TIFF gives 3 pages in order; non-ASCII and space paths work; the
 format comes from content, not extension; corrupt, truncated, empty, unsupported and missing
 files give `Error::Input` naming the file.
+
+**2026-12-10 — T3.3 done (D-21).** Red: `tests/ingest_pdf.rs` failed with `E0432 unresolved
+import scry::ingest::pdf`, `E0425 bind_from_dir`. After the first green pass, a release run
+failed `non_ascii_paths_work` with `PdfiumLibraryBindingsAlreadyInitialized`, because the
+bindings are process-global. A regression test (8 threads must get one shared instance) failed
+with `E0425 shared`. Green: `pdfium::shared()` / `shared_from_dir()`. 8 tests: page count,
+72 and 200 dpi sizes (612×792, 1700×2200), the text layer of each page, `--pages` against the
+page count (including "selects no pages"), a scanned PDF with no text but visible pixels,
+page 0 and page 4 rejected, corrupt/empty/missing files, non-ASCII paths. Passes in debug and
+in release (3 release runs). `pdfium_spike.rs` superseded and removed.

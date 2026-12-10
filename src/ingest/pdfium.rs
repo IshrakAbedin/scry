@@ -1,12 +1,13 @@
-//! Loading the bundled PDFium library, rendering pages and reading text layers.
+//! Loading the bundled PDFium library (DECISIONS.md D-8).
 //!
-//! PDFium is a shared library that `build.rs` places next to the binary (DECISIONS.md D-8).
-//! It is bound by explicit path, never from a system-wide install.
+//! PDFium is a shared library that `build.rs` places next to the binary. It is bound by
+//! explicit path, never from a system-wide install. Rendering lives in `ingest::pdf`.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
-use image::RgbImage;
-use pdfium_render::prelude::{PdfDocument, PdfPage, PdfRenderConfig, Pdfium, PdfiumError};
+pub use pdfium_render::prelude::Pdfium;
+use pdfium_render::prelude::PdfiumError;
 
 /// Errors from the PDF backend.
 #[derive(Debug, thiserror::Error)]
@@ -66,9 +67,50 @@ pub fn locate() -> Result<PathBuf, PdfError> {
     Err(PdfError::LibraryNotFound { searched })
 }
 
-/// Bind to the bundled PDFium library.
-pub fn bind() -> Result<Pdfium, PdfError> {
-    let bindings = Pdfium::bind_to_library(locate()?)?;
+/// The process-wide PDFium instance, bound on first use.
+///
+/// pdfium-render's bindings are global to the process: binding twice (even from different
+/// threads) fails with `PdfiumLibraryBindingsAlreadyInitialized`. Everything therefore shares
+/// one instance.
+pub fn shared() -> Result<&'static Pdfium, PdfError> {
+    shared_with(|| bind_path(&locate()?))
+}
+
+/// Like [`shared`], but binds the library in `dir`. For tests: Cargo's newer build-dir layout
+/// puts release-mode test executables away from the copied library, and they have no dev
+/// fallback, so they pass the build cache (`SCRY_PDFIUM_DEV_LIB_DIR`, set by build.rs).
+pub fn shared_from_dir(dir: &Path) -> Result<&'static Pdfium, PdfError> {
+    shared_with(|| {
+        let path = Pdfium::pdfium_platform_library_name_at_path(dir);
+        if !path.is_file() {
+            return Err(PdfError::LibraryNotFound {
+                searched: vec![path],
+            });
+        }
+        bind_path(&path)
+    })
+}
+
+static SHARED: OnceLock<Pdfium> = OnceLock::new();
+static INIT: Mutex<()> = Mutex::new(());
+
+fn shared_with(
+    bind: impl FnOnce() -> Result<Pdfium, PdfError>,
+) -> Result<&'static Pdfium, PdfError> {
+    if let Some(pdfium) = SHARED.get() {
+        return Ok(pdfium);
+    }
+    // Serialise first-time binding; a poisoned lock only means another thread panicked.
+    let _guard = INIT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(pdfium) = SHARED.get() {
+        return Ok(pdfium);
+    }
+    let pdfium = bind()?;
+    Ok(SHARED.get_or_init(|| pdfium))
+}
+
+fn bind_path(path: &Path) -> Result<Pdfium, PdfError> {
+    let bindings = Pdfium::bind_to_library(path)?;
     Ok(Pdfium::new(bindings))
 }
 
@@ -78,39 +120,6 @@ fn dev_lib_dir() -> Option<PathBuf> {
         option_env!("SCRY_PDFIUM_DEV_LIB_DIR").map(PathBuf::from)
     } else {
         None
-    }
-}
-
-/// Render one page (0-based) to an RGB image at `dpi` dots per inch.
-pub fn render_page_rgb(
-    pdfium: &Pdfium,
-    pdf: &Path,
-    page_index: u32,
-    dpi: f32,
-) -> Result<RgbImage, PdfError> {
-    let document = pdfium.load_pdf_from_file(pdf, None)?;
-    let page = get_page(&document, page_index)?;
-    let config = PdfRenderConfig::new().scale_page_by_factor(dpi / 72.0);
-    Ok(page.render_with_config(&config)?.as_image()?.into_rgb8())
-}
-
-/// The text layer of one page (0-based), as PDFium extracts it.
-pub fn page_text(pdfium: &Pdfium, pdf: &Path, page_index: u32) -> Result<String, PdfError> {
-    let document = pdfium.load_pdf_from_file(pdf, None)?;
-    Ok(get_page(&document, page_index)?.text()?.all())
-}
-
-fn get_page<'a>(document: &'a PdfDocument<'_>, page_index: u32) -> Result<PdfPage<'a>, PdfError> {
-    let pages = document.pages();
-    // PDFium counts pages with a non-negative i32.
-    let count = u32::try_from(pages.len()).unwrap_or(0);
-    let out_of_range = PdfError::PageOutOfRange {
-        page: page_index.saturating_add(1),
-        count,
-    };
-    match i32::try_from(page_index) {
-        Ok(index) if page_index < count => Ok(pages.get(index)?),
-        _ => Err(out_of_range),
     }
 }
 

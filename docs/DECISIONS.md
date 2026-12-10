@@ -301,3 +301,20 @@ error. All failures are `Error::Input` (exit 1 per file) naming the file: empty 
 unreadable, unsupported format, decode error.
 **Consequences:** Whole files are read into memory. That is fine for documents; revisit if
 very large TIFFs show up.
+
+## D-21 — PDF ingest and one shared PDFium binding (2026-12-10)
+
+**Context:** T3.3 (SPEC §2.1); the open D-8 follow-up about release-mode tests.
+**Decision:** `ingest::pdf::PdfFile` opens a document, reports its page count, resolves
+`--pages` against it (`selected_pages`), and renders one 1-based page at a time at a given
+DPI (scale factor `dpi / 72`), plus that page's text layer. Pages are rendered on demand, so
+the whole document is never held in memory. Missing, empty and damaged files, and page
+numbers outside the document, are `Error::Input` naming the file.
+pdfium-render's bindings are **process-global**: binding a second time fails with
+`PdfiumLibraryBindingsAlreadyInitialized`. That broke parallel tests in release mode and
+would also break any second binding in the app. So `ingest::pdfium::shared()` binds once,
+behind a `OnceLock` plus a mutex for the first bind, and returns `&'static Pdfium`.
+The raw bind functions are now private. `shared_from_dir(dir)` lets tests bind the
+build cache (`SCRY_PDFIUM_DEV_LIB_DIR`) when the release-mode test executable is not next
+to the copied library. This settles the D-8 follow-up without env hacks. The old
+`pdfium_spike.rs` test was superseded by `tests/ingest_pdf.rs` and removed.
