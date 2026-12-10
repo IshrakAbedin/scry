@@ -1,6 +1,8 @@
 //! Layout detection (SPEC §2.2): PP-DocLayoutV4 behind the `LayoutDetector` trait, so tests
 //! use fakes and backends can be swapped.
 
+pub mod oar;
+
 use std::sync::Mutex;
 
 use image::RgbImage;

@@ -388,3 +388,25 @@ also checks that filtered output is a duplicate-free subset of raw output.
 - The model's reading order is kept and renumbered 1..n after filtering.
 - Polygons are not filled: `PpDocLayoutV4::detect` returns enclosing rectangles. Deformation
   and rectification (SPEC §2.2) are out of scope for v0.1.
+
+## D-25 — Production layout backend (2026-12-10)
+
+**Context:** T4.4 (SPEC §2.2).
+**Decision:** `layout::oar::OarLayoutDetector::load(models_dir, device, threshold, post)`
+wraps `oar_ocr_vl::pp_doclayout::PpDocLayoutV4` behind `LayoutDetector`.
+- The model directory is checked first with `models::require`, so missing or incomplete files
+  give `Error::ModelMissing` (exit 4, with a `scry models where` hint) before anything loads.
+- Devices map to oar's strings (`cpu`, `cuda:N`, `metal`; `device_name`). If this build
+  cannot create the device, that is `Error::GpuUnavailable` (exit 5). Candle's `Device` type
+  is not re-exported by oar-ocr-vl, so scry never names it.
+- `PostProcessing::PaddleX` is the default (D-24). `PostProcessing::Raw` exists for parity.
+  `PpDocLayoutV4` is `Send + Sync`, so the trait bound holds with no wrapper.
+- `oar-ocr-vl` 0.11.2 moved from a dev-dependency to a normal dependency, as planned in
+  D-10. `Cargo.lock` did not change. Accelerator features per target come in T7.1.
+**Verified on the fixture page (CPU, release):** raw output matches the transformers reference
+(8 regions; confident ones within IoU ≥ 0.95, same class and order). PaddleX output has 7
+regions: the `doc_title` duplicate of the title (score 0.35) is removed, nothing is invented
+(each box is a raw box snapped to whole pixels, corners within 1 px), and every confident raw
+region is still covered. A mutation check (PaddleX option returning raw output) makes the
+duplicate assertion fail. `tests/layout_spike.rs` was superseded by `tests/layout_backend.rs`
+and removed.

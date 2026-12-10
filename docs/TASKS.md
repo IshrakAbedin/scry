@@ -63,7 +63,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T4.1 | `trait LayoutDetector` plus a fake implementation | T2.1 | done |
 | T4.2 | Preprocessing (resize, normalise, tensor layout) checked against values dumped by the Python reference | S2 | dropped: preprocessing happens inside `oar-ocr-vl` (D-9); parity is checked end to end in T4.4 |
 | T4.3 | Mapping `oar-ocr-vl` layout output to domain `Region`s: thresholds, page coordinates, class mapping, reading order (unit-tested on synthetic detector output) | T4.1 | done |
-| T4.4 | `oar-ocr-vl` PP-DocLayoutV4 detector wired up behind `LayoutDetector`; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | S2, T4.3 | todo |
+| T4.4 | `oar-ocr-vl` PP-DocLayoutV4 detector wired up behind `LayoutDetector`; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | S2, T4.3 | done |
 
 ## M5 — Recognition + assembly
 
@@ -327,3 +327,15 @@ LayoutRegion, to_layout_regions}`. Green: 7 example tests covering order, the in
 threshold, the default 0.3, clipping and normalising, dropping degenerate/off-page/NaN boxes,
 the unknown-label error, and every V4 label mapping; plus 1 proptest (output is always on
 the page, non-empty, above the threshold, and numbered 1..n).
+
+**2026-12-10 — T4.4 done (D-25); M4 complete.** Red: `E0432 unresolved import
+scry::layout::oar`. Green: 2 non-gated tests (an empty models dir gives ModelMissing, exit 4,
+with a hint; the 0.3 default equals `PpDocLayoutV4::DEFAULT_SCORE_THRESHOLD`) and 2 gated
+tests (raw parity with the Python reference through the production path; PaddleX filtering
+removes the duplicate and keeps all content). On the first run my own "not invented" check
+was too strict: IoU ≥ 0.99 fails because PaddleX snaps boxes to whole pixels. It is now
+"corners within 1 px". A mutation check showed the duplicate assertion fails when filtering
+is off. `SCRY_MODEL_TESTS=1 scripts/check.sh` passes (layout 2/2 in 8 s; recognizer parity
+still passes).
+**M4 exit criteria met:** gated parity is IoU ≥ 0.95 on the fixture, and the mapping is
+unit-tested without the model (T4.3). Next: M5, starting with T5.1.
