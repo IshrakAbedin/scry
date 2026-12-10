@@ -1,7 +1,9 @@
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use scry::cli::parse_from;
+use scry::cli::{Command, models_cmd, parse_from};
 use scry::error::ExitStatus;
+use scry::models::resolve_models_dir;
 
 fn main() -> ExitCode {
     let cli = match parse_from(std::env::args_os()) {
@@ -9,11 +11,43 @@ fn main() -> ExitCode {
         // Prints help/version (exit 0) or the usage error (exit 2).
         Err(err) => err.exit(),
     };
-    // The run path, `doctor` and `models` arrive in later tasks (T2.7, T2.8, M5).
-    let what = match cli.command {
-        Some(command) => format!("`{command:?}`").to_lowercase(),
-        None => "document parsing".to_owned(),
+    let models_dir = models_dir(cli.global.models_dir.as_deref());
+
+    let status = match cli.command {
+        Some(Command::Models { action }) => {
+            match models_cmd::run(action, &models_dir, &mut std::io::stdout().lock()) {
+                Ok(status) => status,
+                Err(err) => {
+                    eprintln!("scry: {err}");
+                    ExitStatus::Failure
+                }
+            }
+        }
+        // `doctor` arrives in T2.8, document parsing in M5.
+        Some(Command::Doctor) => not_implemented("`doctor`"),
+        None => not_implemented("document parsing"),
     };
+    ExitCode::from(status.code())
+}
+
+fn not_implemented(what: &str) -> ExitStatus {
     eprintln!("scry: {what} is not implemented yet");
-    ExitCode::from(ExitStatus::Failure.code())
+    ExitStatus::Failure
+}
+
+/// `--models-dir`, else `SCRY_MODELS_DIR`, else `models/` next to the binary. Debug builds
+/// fall back to the repository's `models/` (DECISIONS.md D-18).
+fn models_dir(flag: Option<&Path>) -> PathBuf {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        .unwrap_or_default();
+    let dev_dir =
+        cfg!(debug_assertions).then(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("models"));
+    resolve_models_dir(
+        flag,
+        std::env::var_os("SCRY_MODELS_DIR").as_deref(),
+        &exe_dir,
+        dev_dir.as_deref(),
+    )
 }

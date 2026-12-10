@@ -12,6 +12,8 @@ use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
 use crate::ingest::pages::PageRanges;
 
+pub mod models_cmd;
+
 /// Local, offline document OCR for images and PDFs.
 #[derive(Debug, Parser)]
 #[command(

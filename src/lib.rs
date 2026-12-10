@@ -8,4 +8,5 @@ pub mod document;
 pub mod error;
 pub mod events;
 pub mod ingest;
+pub mod models;
 pub mod ui;

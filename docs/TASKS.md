@@ -43,7 +43,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T2.4 | Page-range parser (`1-3,7,10-`) with property-style edge-case tests | T2.3 | done |
 | T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes (probes include CUDA compute capability; < 8.0 counts as unusable, D-12) | T2.3 | done |
 | T2.6 | `ProgressEvent` enum and channel; a no-op renderer and a recording renderer for tests | T2.1 | done |
-| T2.7 | Model locator: resolve paths (flag, then env, then default); `models/manifest.toml` format; sha256 verify; `scry models list/verify/where`; tests with temporary dirs | T2.3 | todo |
+| T2.7 | Model locator: resolve paths (flag, then env, then default); `models/manifest.toml` format; sha256 verify; `scry models list/verify/where`; tests with temporary dirs | T2.3 | done |
 | T2.8 | `scry doctor` built on probe traits; snapshot test of the plain output | T2.5, T2.7 | todo |
 
 ## M3 — Ingest
@@ -243,3 +243,9 @@ FileOutcome}` (durations carried in events; `mpsc::Sender` is a sink that ignore
 receiver) and `scry::ui::{Renderer, pump, NoopRenderer, RecordingRenderer}`. 5 tests: ordered
 delivery across threads with finish() on close, direct recording, no-op, emitting to a closed
 channel does not panic, sinks are Send + Sync. Serde for the JSON-lines mode comes in T6.3.
+
+**2026-12-10 — T2.7 done (D-18).** Red: `tests/models_locator.rs` failed with `E0432 unresolved
+import scry::models`. Green: 8 tests (resolution order with dev fallback, builtin manifest,
+manifest validation, per-file status with a non-ASCII temp dir, `require`, `where_text`, CLI
+`verify` exits 4 on an empty dir, `list`/`where` exit 0). Manual check on the real models:
+all 4 files `verified`.

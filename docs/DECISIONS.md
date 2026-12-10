@@ -258,3 +258,18 @@ deduplicated. Rejected: empty selections or items, page 0, reversed ranges, a mi
 Pages past a document's end are ignored, so `--pages 1-3` works on a 2-page file. If a
 selection matches no page of a document, that is an error for that document. Property tests
 use `proptest` (dev-dependency).
+
+## D-18 — Model locator and the `models` subcommand (2026-12-10)
+
+**Context:** T2.7 (AGENTS.md §7, SPEC §7).
+**Decision:** `models/manifest.toml` is embedded in the binary (`include_str!`), so `scry`
+knows its expected models anywhere. Format: `[[model]] {dir, repo, revision}` and
+`[[file]] {path, size, sha256}`, with `/`-separated paths that must lie inside a listed model
+dir. The models dir is the `--models-dir` flag, else a non-empty `SCRY_MODELS_DIR`, else
+`models/` next to the binary. Debug builds fall back to the repo's `models/` when nothing
+exists next to the binary (dev convenience, like PDFium in D-8). `scry models list` checks
+presence and size (exit 0); `verify` also checks sha256 (exit 4 if anything is missing or
+damaged); `where` prints source URL (pinned revision), destination and approximate size.
+Reports go to stdout because they are the command's output. `models::require` gives the
+pipeline a `ModelMissing` error (exit 4, hint `scry models where`). New dependencies: `toml`
+(manifest), `sha2` (runtime hashing, already a build dependency), `tempfile` (dev).
