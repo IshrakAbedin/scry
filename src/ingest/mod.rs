@@ -4,3 +4,4 @@ pub mod image;
 pub mod pages;
 pub mod pdf;
 pub mod pdfium;
+pub mod text_layer;

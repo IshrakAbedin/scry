@@ -123,3 +123,18 @@ fn non_ascii_paths_work() {
     let pdfium = pdfium();
     assert_eq!(PdfFile::open(pdfium, &path).unwrap().page_count(), 3);
 }
+
+#[test]
+fn text_layer_stats_tell_text_pages_from_scans() {
+    use scry::ingest::text_layer::Usability;
+
+    let text_pdf = PdfFile::open(pdfium(), &fixture("text-3page.pdf")).unwrap();
+    let stats = text_pdf.text_layer(1).unwrap();
+    assert!(stats.image_coverage < 0.01, "{stats:?}");
+    assert_eq!(stats.usability(), Usability::Usable, "{stats:?}");
+
+    let scan = PdfFile::open(pdfium(), &fixture("scanned-1page.pdf")).unwrap();
+    let stats = scan.text_layer(1).unwrap();
+    assert!(stats.image_coverage > 0.99, "{stats:?}");
+    assert!(!matches!(stats.usability(), Usability::Usable), "{stats:?}");
+}

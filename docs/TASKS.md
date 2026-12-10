@@ -53,7 +53,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T3.1 | Fixture generator extended: PNG/JPEG (with EXIF rotation)/WebP/TIFF multi-page, a text PDF, a scanned-style PDF, and corrupt and empty files | T2.1 | done |
 | T3.2 | Image ingest with EXIF orientation; tests for each format | T3.1 | done |
 | T3.3 | PDF ingest: rendering at `--dpi`, page selection, text-layer extraction (gated on PDFium being present) | T3.1, S1 | done |
-| T3.4 | Text-layer usability heuristic plus `--ocr auto|always|never`; decision recorded | T3.3 | todo |
+| T3.4 | Text-layer usability heuristic plus `--ocr auto|always|never`; decision recorded | T3.3 | done |
 | T3.5 | Input discovery: multiple inputs, directories, `--recursive`, unsupported-type errors, partial-failure handling (exit code 3) | T3.2 | todo |
 
 ## M4 — Layout
@@ -290,3 +290,9 @@ with `E0425 shared`. Green: `pdfium::shared()` / `shared_from_dir()`. 8 tests: p
 page count (including "selects no pages"), a scanned PDF with no text but visible pixels,
 page 0 and page 4 rejected, corrupt/empty/missing files, non-ASCII paths. Passes in debug and
 in release (3 release runs). `pdfium_spike.rs` superseded and removed.
+
+**2026-12-10 — T3.4 done (D-22).** Red: `E0432 unresolved import scry::ingest::text_layer`,
+`E0599 no method text_layer`. Green: 7 pure tests (character and garbage counting; 8-char
+threshold boundary; 90% image coverage boundary; garbled text; the `--ocr` decision table for
+auto/always/never; the CLI-to-library mapping) and 1 PDF test (text fixture: coverage < 1%,
+usable; scan fixture: coverage > 99%, not usable).

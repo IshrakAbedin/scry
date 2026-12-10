@@ -6,10 +6,14 @@
 use std::path::{Path, PathBuf};
 
 use image::RgbImage;
-use pdfium_render::prelude::{PdfDocument, PdfPage, PdfRenderConfig, Pdfium};
+use pdfium_render::prelude::{
+    PdfDocument, PdfPage, PdfPageObjectCommon, PdfPageObjectType, PdfPageObjectsCommon,
+    PdfRenderConfig, Pdfium,
+};
 
 use crate::error::Error;
 use crate::ingest::pages::PageRanges;
+use crate::ingest::text_layer::TextLayerStats;
 
 /// An open PDF document.
 pub struct PdfFile<'a> {
@@ -82,6 +86,33 @@ impl<'a> PdfFile<'a> {
         let page = self.page(number)?;
         let text = page.text().map_err(|e| self.page_error(number, e))?;
         Ok(text.all())
+    }
+
+    /// Measure the text layer of the 1-based page `number` (see `ingest::text_layer`).
+    pub fn text_layer(&self, number: u32) -> Result<TextLayerStats, Error> {
+        let page = self.page(number)?;
+        let text = page.text().map_err(|e| self.page_error(number, e))?.all();
+        let (width, height) = (page.width().value, page.height().value);
+        let page_area = f64::from(width) * f64::from(height);
+        let mut coverage: f64 = 0.0;
+        if page_area > 0.0 {
+            for object in page.objects().iter() {
+                if object.object_type() != PdfPageObjectType::Image {
+                    continue;
+                }
+                let Ok(bounds) = object.bounds() else {
+                    continue;
+                };
+                let r = bounds.to_rect();
+                // Clip to the page box (origin bottom-left, y up).
+                let w = r.right().value.min(width) - r.left().value.max(0.0);
+                let h = r.top().value.min(height) - r.bottom().value.max(0.0);
+                if w > 0.0 && h > 0.0 {
+                    coverage = coverage.max(f64::from(w) * f64::from(h) / page_area);
+                }
+            }
+        }
+        Ok(TextLayerStats::new(&text, coverage))
     }
 
     fn page(&self, number: u32) -> Result<PdfPage<'_>, Error> {

@@ -318,3 +318,23 @@ The raw bind functions are now private. `shared_from_dir(dir)` lets tests bind t
 build cache (`SCRY_PDFIUM_DEV_LIB_DIR`) when the release-mode test executable is not next
 to the copied library. This settles the D-8 follow-up without env hacks. The old
 `pdfium_spike.rs` test was superseded by `tests/ingest_pdf.rs` and removed.
+
+## D-22 — Text-layer heuristic and `--ocr` (2026-12-10)
+
+**Context:** T3.4 (SPEC §2.1: "extractable text over a threshold character count, and no
+page-covering image").
+**Decision:** `ingest::text_layer` (pure logic) judges `TextLayerStats` measured by
+`PdfFile::text_layer`. The checks run in this order:
+1. **Page-covering image:** one image object whose bounds, clipped to the page box, cover
+   at least **90%** of the page area. This catches scans, including scans that carry an
+   invisible OCR layer; the PaddleOCR-VL output is preferred over an unknown older OCR.
+2. **Too little text:** fewer than **8** non-whitespace characters. A page with only a page
+   number or a heading of a few letters gets OCR, because its real content may be vector
+   paths or small images.
+3. **Garbled:** more than **10%** of those characters are U+FFFD or private-use code points,
+   which usually means a font without a usable ToUnicode map.
+
+`--ocr auto` uses the text layer only when it passes all three checks. `--ocr always` OCRs
+every page. `--ocr never` never runs the models and uses whatever text layer exists, even an
+empty one. The renderer should show a note for such pages (T6.x). The thresholds are constants,
+not flags. Revisit them with real documents in M8.
