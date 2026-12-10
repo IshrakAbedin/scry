@@ -168,3 +168,18 @@ fn cpu_request_never_needs_a_reason() {
     let plan = select(Requested::Cpu, &probes(&[], vec![])).unwrap();
     assert_eq!(plan, on(Device::Cpu));
 }
+
+// T7.1: the probe reports exactly the GPU backends compiled into this build (D-40).
+#[test]
+fn probe_reports_the_compiled_backends() {
+    use scry::device::{Backend, probe_system};
+    let probes = probe_system();
+    assert_eq!(
+        probes.compiled.contains(&Backend::Cuda),
+        cfg!(feature = "cuda")
+    );
+    assert_eq!(
+        probes.compiled.contains(&Backend::Metal),
+        cfg!(target_os = "macos")
+    );
+}

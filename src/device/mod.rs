@@ -1,7 +1,8 @@
 //! Device selection (SPEC §3): which device each model stage runs on.
 //!
 //! `select` is a pure function of the requested device and the probe results, so every case
-//! is unit-testable with fake probes. Real probes (Candle CUDA/Metal) arrive in T7.1.
+//! is unit-testable with fake probes. `probe_system` holds the real probes (D-40): the CUDA
+//! driver API with the `cuda`/`cuda-probe` features, Candle's Metal device on macOS.
 
 use crate::cli::DeviceArg;
 use crate::error::Error;
@@ -66,10 +67,108 @@ pub struct StagePlan {
     pub cpu_reason: Option<String>,
 }
 
-/// Probe this machine and build. No GPU backend is compiled in yet, so this reports none;
-/// real Candle CUDA/Metal probes arrive with the accelerator features (T7.1).
+/// Probe this machine and build (DECISIONS.md D-40).
 pub fn probe_system() -> Probes {
-    Probes::default()
+    let mut compiled = Vec::new();
+    if cfg!(feature = "cuda") {
+        compiled.push(Backend::Cuda);
+    }
+    if cfg!(target_os = "macos") {
+        compiled.push(Backend::Metal);
+    }
+    let mut gpus = cuda_gpus();
+    gpus.extend(metal_gpus());
+    Probes { compiled, gpus }
+}
+
+/// Every CUDA device the driver reports, with its name and compute capability. Devices that
+/// meet `MIN_COMPUTE_CAPABILITY` are also initialised through Candle, so a broken CUDA
+/// install shows up here rather than mid-run. No driver means no devices.
+#[cfg(feature = "cuda-probe")]
+fn cuda_gpus() -> Vec<GpuCandidate> {
+    use cudarc::driver::{CudaContext, result};
+
+    let count = match CudaContext::device_count() {
+        Ok(n) => usize::try_from(n).unwrap_or(0),
+        Err(_) => return Vec::new(),
+    };
+    (0..count)
+        .map(|ordinal| {
+            let fallback_name = || {
+                i32::try_from(ordinal)
+                    .ok()
+                    .and_then(|i| result::device::get(i).ok())
+                    .and_then(|dev| result::device::get_name(dev).ok())
+                    .unwrap_or_else(|| format!("CUDA device {ordinal}"))
+            };
+            match CudaContext::new(ordinal) {
+                Err(e) => GpuCandidate::Cuda {
+                    ordinal,
+                    name: fallback_name(),
+                    compute_capability: (0, 0),
+                    init: Err(e.to_string()),
+                },
+                Ok(ctx) => {
+                    let name = ctx.name().unwrap_or_else(|_| fallback_name());
+                    let compute_capability = ctx
+                        .compute_capability()
+                        .map(|(major, minor)| {
+                            (
+                                u32::try_from(major).unwrap_or(0),
+                                u32::try_from(minor).unwrap_or(0),
+                            )
+                        })
+                        .unwrap_or((0, 0));
+                    // Only devices scry could use are initialised for real.
+                    let init = if compute_capability >= MIN_COMPUTE_CAPABILITY {
+                        init_cuda(ordinal)
+                    } else {
+                        Ok(())
+                    };
+                    GpuCandidate::Cuda {
+                        ordinal,
+                        name,
+                        compute_capability,
+                        init,
+                    }
+                }
+            }
+        })
+        .collect()
+}
+
+#[cfg(not(feature = "cuda-probe"))]
+fn cuda_gpus() -> Vec<GpuCandidate> {
+    Vec::new()
+}
+
+#[cfg(feature = "cuda")]
+fn init_cuda(ordinal: usize) -> Result<(), String> {
+    candle_core::Device::new_cuda(ordinal)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(all(feature = "cuda-probe", not(feature = "cuda")))]
+fn init_cuda(_ordinal: usize) -> Result<(), String> {
+    Err("this build of scry has no CUDA kernels (build with --features cuda)".to_owned())
+}
+
+/// The system's default Metal device, if Candle can open it.
+#[cfg(target_os = "macos")]
+fn metal_gpus() -> Vec<GpuCandidate> {
+    let init = candle_core::Device::new_metal(0)
+        .map(|_| ())
+        .map_err(|e| e.to_string());
+    vec![GpuCandidate::Metal {
+        name: "Apple GPU".to_owned(),
+        init,
+    }]
+}
+
+#[cfg(not(target_os = "macos"))]
+fn metal_gpus() -> Vec<GpuCandidate> {
+    Vec::new()
 }
 
 impl Device {

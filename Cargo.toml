@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+candle-core = "0.11.1"
 clap = { version = "4.6.10", features = ["derive"] }
 console = "0.16"
+cudarc = { version = "0.19.10", default-features = false, features = ["std", "driver", "dynamic-linking", "cuda-version-from-build-system"], optional = true }
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "tiff", "webp"] }
 oar-ocr-vl = "0.11.2"
 pdfium-render = "0.9.7"
@@ -38,3 +40,15 @@ flate2 = "1.1.11"
 sha2 = "0.11.3"
 tar = "0.4.46"
 ureq = "3.6.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+candle-core = { version = "0.11.1", features = ["metal"] }
+oar-ocr-vl = { version = "0.11.2", features = ["metal"] }
+
+# GPU backends (DECISIONS.md D-40). Metal is always on for macOS (target dependencies above).
+# `cuda` is opt-in: building it needs the CUDA toolkit, an nvcc-supported host compiler and
+# CUDA_COMPUTE_CAP >= 80. `cuda-probe` is only the GPU probe (CUDA driver API, no kernels),
+# for testing detection on machines that cannot build the kernels.
+[features]
+cuda = ["cuda-probe", "oar-ocr-vl/cuda", "candle-core/cuda"]
+cuda-probe = ["dep:cudarc"]

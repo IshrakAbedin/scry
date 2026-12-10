@@ -84,9 +84,14 @@ Before each commit, run from the repo root:
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
+cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 ```
+
+The gate uses default features: the CPU build (with Metal on macOS). The `cuda` build needs
+the CUDA toolkit and an nvcc-supported host compiler, so it is a separate, opt-in step
+(D-40). On a machine that can build it, also run
+`SCRY_GPU_TESTS=1 scripts/check.sh` (`SCRY_GPU_FEATURES` overrides the features).
 
 When the task touched model code and the weights are present, also run:
 

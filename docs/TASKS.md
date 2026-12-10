@@ -92,7 +92,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T7.1 | Real accelerator probes (Candle CUDA/Metal) feeding into T2.5; gated GPU tests | S4, T2.5 | todo |
+| T7.1 | Real accelerator probes (Candle CUDA/Metal) feeding into T2.5; gated GPU tests | S4, T2.5 | done |
 | T7.2 | Verify on real hardware the S4 checks (D-13): same binary runs on CPU without CUDA libraries and on a pre-Ampere GPU; relocatable with bundled libs. If not: runtime loading, then /DELAYLOAD, then two packages | T7.1 | todo |
 | T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | done |
 | T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | todo |
@@ -488,3 +488,15 @@ lowered to 4). Green:
   1/5…5/5;
 - the model parity test now runs at batch 1 and batch 4. Both have edit distance 0.0000 in
   every region. Times: 73.0 s and 76.1 s, so the CPU default is 1.
+
+**2026-12-10 — T7.1 done (D-40).** The user decided: CPU-only here, GPU as a separate build.
+Red, on a `cuda-probe` build with `SCRY_GPU_TESTS=1`: "left: [] right: [("NVIDIA GeForce
+GTX 1060 with Max-Q Design", (6, 1))]". Green: the real CUDA driver probe. The GPU tests
+pass here:
+- the probe matches `nvidia-smi`;
+- `auto` explains the CPU fallback;
+- the GPU layout test skips (no usable GPU).
+
+`doctor` and `--device gpu` were checked by hand. The gate now uses default features, with
+an opt-in GPU step. The `cuda` build and the GPU layout test were written but not run.
+T7.2 is deferred to the user's GPU machines.

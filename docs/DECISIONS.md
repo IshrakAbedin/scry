@@ -756,3 +756,54 @@ decoding until every sequence ends.
   runs until its longest crop (the table) is done and Candle's CPU matmuls already use all
   cores.
 - The GPU value (4) is a conservative guess. T7.4 measures it on GPU hardware.
+
+## D-40 — GPU builds: separate CUDA binary, real probes, CPU-only gate (2026-12-10)
+
+**Context:** T7.1 and the D-13 checks.
+- On this machine, CUDA 12.9's nvcc cannot compile Candle's kernels against MSVC 14.51
+  (VS 2026): the STL headers fail static asserts, even with `-allow-unsupported-compiler`.
+- `cudarc` refuses `dynamic-loading` together with `dynamic-linking`, and Candle forces
+  `dynamic-linking`. So runtime loading (D-13's first fallback) is unavailable without
+  patching Candle.
+- `dumpbin /dependents` on a `cuda-probe` build shows `nvcuda.dll` as a load-time import.
+
+**Decision (user, 2026-12-10):** CPU-only on the dev machine. GPU support is a **separate
+build and binary** that the user will build and test on GPU machines later.
+
+**Features:**
+- `cuda`: Candle's CUDA backend plus the probe. Build with `--features cuda` and
+  `CUDA_COMPUTE_CAP=80` or higher (D-12).
+- `cuda-probe`: the probe only, through `cudarc`'s driver API; no kernels and no nvcc. It
+  exists so detection can be tested on machines that cannot build the kernels. It is not
+  shipped.
+- **Metal** is enabled for every macOS build through target dependencies. It uses system
+  frameworks and needs no extra install.
+
+**Probes** (`device::probe_system`):
+- `compiled` lists `Cuda` only with `cuda`, and `Metal` only on macOS.
+- CUDA: the device count, then name and compute capability for each device, read from a
+  driver context.
+- Devices at compute capability 8.0 or newer are initialised through
+  `candle_core::Device::new_cuda`. In a `cuda-probe` build they report
+  "no CUDA kernels" instead.
+- No driver means an empty list.
+- Metal: `Device::new_metal(0)`, reported as "Apple GPU".
+
+**Packages** (D-13's last fallback, allowed by SPEC §3):
+- `scry`: CPU; Metal on macOS. Runs anywhere.
+- `scry-cuda`: Windows and Linux x86_64. Needs the NVIDIA driver and the CUDA 12 runtime,
+  and will not start without them.
+
+**Gate:** `scripts/check.{sh,ps1}` and AGENTS.md §4 now lint and test with **default
+features** instead of `--all-features`, because `cuda` cannot build without the toolkit
+(nor on macOS). `SCRY_GPU_TESTS=1` adds a GPU step: clippy and `tests/gpu.rs` with
+`SCRY_GPU_FEATURES` (default `cuda` off macOS, empty on macOS), in `target/gpu`.
+
+**Verified here:**
+- `cuda-probe` build: `nvidia-smi` and the probe agree (GTX 1060 with Max-Q Design, 6.1).
+  `auto` falls back to the CPU with the compute-capability reason. `doctor` shows it.
+  `--device gpu` exits 5.
+- Clippy with `--features cuda-probe` is clean.
+
+**Not run** (no suitable hardware or toolchain): the `cuda` build, the GPU-vs-CPU layout
+test, and Metal (compile-checked only in CI on macOS).
