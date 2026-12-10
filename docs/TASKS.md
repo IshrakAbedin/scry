@@ -41,7 +41,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T2.2 | Error model (`thiserror`) and exit-code mapping as in SPEC §4; table-driven tests | T2.1 | done |
 | T2.3 | CLI definition (clap derive) for all SPEC §4 flags and subcommands; parsing tests, including invalid combinations | T2.2 | done |
 | T2.4 | Page-range parser (`1-3,7,10-`) with property-style edge-case tests | T2.3 | done |
-| T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes (probes include CUDA compute capability; < 8.0 counts as unusable, D-12) | T2.3 | todo |
+| T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes (probes include CUDA compute capability; < 8.0 counts as unusable, D-12) | T2.3 | done |
 | T2.6 | `ProgressEvent` enum and channel; a no-op renderer and a recording renderer for tests | T2.1 | todo |
 | T2.7 | Model locator: resolve paths (flag, then env, then default); `models/manifest.toml` format; sha256 verify; `scry models list/verify/where`; tests with temporary dirs | T2.3 | todo |
 | T2.8 | `scry doctor` built on probe traits; snapshot test of the plain output | T2.5, T2.7 | todo |
@@ -228,3 +228,11 @@ import scry::ingest::pages`. Green: `scry::ingest::pages::PageRanges` (`FromStr`
 `contains`, `resolve`). 6 example tests and 3 proptest properties (Display round trip; resolve
 is sorted, unique and agrees with `contains`; arbitrary text never panics). `--pages` now
 parses into `PageRanges`.
+
+**2026-12-10 — T2.5 done.** Red: `tests/device_select.rs` failed with `E0432 unresolved import
+scry::device`. Green: `scry::device::{requested_device, select}`, both pure. Flag beats
+`SCRY_DEVICE`, which beats auto; an invalid env value is a usage error, but only if it is
+used. The first usable GPU wins; CUDA needs a successful init and compute capability ≥ 8.0
+(D-12). `auto` falls back to the CPU with a reason (no GPU support compiled, no GPU found,
+GPU too old with its name and "8.0", init error). `gpu` fails with `GpuUnavailable` (exit 5).
+8 table-driven tests with fake probes. Real probes arrive in T7.1.

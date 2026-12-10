@@ -3,6 +3,7 @@
 //! The library never prints; only the CLI layer renders output (AGENTS.md §8).
 
 pub mod cli;
+pub mod device;
 pub mod document;
 pub mod error;
 pub mod ingest;
