@@ -45,7 +45,9 @@ fn json_and_text_formats_with_page_selection() {
     assert_eq!(json["schema_version"], 1);
     assert_eq!(json["pages"].as_array().unwrap().len(), 3);
     assert_eq!(json["pages"][1]["regions"][0]["source"], "native");
-    assert_eq!(json["run"]["devices"]["layout"], "cpu");
+    // The device `auto` picks on this machine: the CPU, or Metal on a Mac (D-40).
+    let expected = auto_device().backend_name();
+    assert_eq!(json["run"]["devices"]["layout"], expected.as_str());
 
     scry(empty.path())
         .arg(fixture("text-3page.pdf"))
@@ -121,15 +123,31 @@ fn missing_models_are_exit_4_with_instructions() {
         .code(4);
 }
 
+/// What `--device auto` resolves to on this machine, from the real probes.
+fn auto_device() -> scry::device::Device {
+    use scry::device::{Requested, probe_system, select};
+    select(Requested::Auto, &probe_system()).unwrap().recognize
+}
+
+/// `--device gpu` runs on the GPU when this machine has a usable one (Metal on a Mac, CUDA in
+/// a `cuda` build), and otherwise fails with exit 5 and a pointer to `scry doctor`.
 #[test]
-fn gpu_request_without_a_gpu_is_exit_5() {
+fn gpu_request_uses_a_usable_gpu_or_is_exit_5() {
     let empty = tempfile::tempdir().unwrap();
-    scry(empty.path())
+    let assert = scry(empty.path())
         .arg(fixture("text-3page.pdf"))
-        .args(["--device", "gpu"])
-        .assert()
-        .code(5)
-        .stderr(predicate::str::contains("doctor"));
+        .args(["--device", "gpu", "--progress", "plain"])
+        .assert();
+    match auto_device() {
+        scry::device::Device::Cpu => {
+            assert.code(5).stderr(predicate::str::contains("doctor"));
+        }
+        gpu => {
+            assert
+                .code(0)
+                .stderr(predicate::str::contains(format!("on {gpu}")));
+        }
+    }
 }
 
 #[test]

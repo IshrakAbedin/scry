@@ -911,3 +911,31 @@ Ishrak Abedin. The repository has a `LICENSE` file, and `Cargo.toml` has `licens
 (plus `authors` and `description`). The README states it. Release packages include
 `LICENSE` at their root, next to the third-party `LICENSES/` folder. This closes the open
 point in D-42 and D-44.
+
+## D-46 — First CI run: Linux ARM FP16; device-aware CLI tests (2026-12-10)
+
+**Context:** in the first CI run after the portability fix, Windows and Ubuntu x86_64
+passed, and two platforms failed.
+
+**Linux aarch64:**
+- **Failure:** `gemm-f16` failed with "instruction requires: fullfp16". `gemm-common`
+  0.19.0 (the latest; Candle's CPU matmul) has `#[inline]` FP16 asm helpers without
+  `#[target_feature(enable = "fp16")]`, and current rustc checks them in isolation.
+- **Decision:** `.cargo/config.toml` sets `-C target-feature=+fp16` for
+  `aarch64-unknown-linux-gnu`.
+- **Consequence:** the Linux ARM binary requires ARMv8.2-A with FP16 (Graviton2+, Ampere
+  Altra, Raspberry Pi 5), which the README states. Raspberry Pi 3 and 4 are out. macOS
+  arm64 already includes FP16.
+- **Alternative rejected for now:** a `[patch]` with a fixed `gemm-common`. Revisit if
+  upstream fixes it, or if older ARM boards matter.
+
+**macOS:**
+- **Failure:** two CLI tests assumed "no GPU" (a JSON device of `cpu`; `--device gpu`
+  exiting 5). Every macOS build includes Metal (D-40), and the runner has it, so `auto`
+  chose Metal and `--device gpu` succeeded. Both behaviours are correct.
+- **Decision:** the tests now expect what the real probe selects on the machine running
+  them. `gpu_request_uses_a_usable_gpu_or_is_exit_5` expects exit 5 plus the doctor hint
+  without a usable GPU, and otherwise success "on <device>".
+
+Neither fix can be verified on the Windows dev machine (no aarch64 target installed, no
+Mac). The next CI run checks them.

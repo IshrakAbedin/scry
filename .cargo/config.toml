@@ -2,3 +2,11 @@
 # Our own build.rs (PDFium, D-8) uses .cache/native.
 [env]
 SCRY_NATIVE_CACHE_DIR = { value = ".cache/native", relative = true }
+
+# Linux aarch64: gemm-common 0.19 (Candle's CPU matmul) uses FP16 inline asm without
+# enabling the feature per function, which newer rustc rejects unless the whole target has
+# it. So Linux ARM builds require ARMv8.2-A with FP16 (Graviton2+, Ampere Altra, Cortex-A55/
+# A76 and later such as Raspberry Pi 5; not Raspberry Pi 3/4). macOS arm64 has it by
+# default. See DECISIONS.md D-46.
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "target-feature=+fp16"]

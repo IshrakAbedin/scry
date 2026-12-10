@@ -23,6 +23,9 @@ or add it to `PATH`. Keep the bundled PDFium library next to the binary.
 | `scry-<version>-<target>` | Windows x86_64, Linux x86_64 and aarch64, macOS arm64 | Metal on macOS; CPU elsewhere |
 | `scry-cuda-<version>-<target>` | Windows and Linux x86_64 | NVIDIA, compute capability 8.0 or newer (Ampere and later) |
 
+On Linux aarch64, scry needs an ARMv8.2-A CPU with FP16, for example AWS Graviton2 or
+newer, Ampere Altra, or Raspberry Pi 5. Raspberry Pi 3 and 4 are not supported.
+
 The CUDA package needs the NVIDIA driver and the CUDA 12 runtime (cuBLAS, cuRAND, NVRTC)
 to be installed, and does not start without them. Use the plain package on machines without
 an NVIDIA GPU. The plain package always works on the CPU.

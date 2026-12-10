@@ -572,3 +572,7 @@ Reproduced with Git Bash's POSIX path lookup. Fixed by declaring the module at f
 (`../../build/…` from `src/ingest/`). Regression test: `tests/portable_paths.rs` requires
 file-scope `#[path]` attributes that resolve step by step; it fails on the old code. Tag
 `v0.1.0` was moved to the fix at the user's request.
+
+**2026-12-10 — CI round 2 (D-46).** Linux ARM: FP16 target feature for aarch64 Linux; the
+README states the CPU requirement. macOS: the CLI tests follow the real probe (Metal on
+Macs). run_cli passes 10 of 10 here. The ARM and macOS fixes are only verifiable in CI.
