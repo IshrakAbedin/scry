@@ -41,8 +41,8 @@ exe="scry"
 case "$target" in *windows*) exe="scry.exe" ;; esac
 pkg="dist/$name-$version-$target"
 
-echo "==> cargo build --profile dist ${features[*]:-}"
-cargo build --locked --profile dist "${features[@]}"
+echo "==> cargo build --profile dist ${features[*]+"${features[*]}"}"
+cargo build --locked --profile dist ${features[@]+"${features[@]}"}
 
 echo "==> assembling $pkg"
 rm -rf "$pkg"
@@ -60,7 +60,7 @@ cp "target/dist/$lib" "$pkg/"
 pdfium_license="$(find .cache/native/pdfium -name "$lib" -print -quit | xargs dirname)/LICENSE"
 cp "$pdfium_license" "$pkg/LICENSES/PDFium-LICENSE"
 scripts/uv.sh run python tools/third_party.py "$pkg/LICENSES/THIRD-PARTY-CRATES.md" \
-  --filter-platform "$target" "${features[@]}"
+  --filter-platform "$target" ${features[@]+"${features[@]}"}
 cp packaging/MODELS-NOTICE.md "$pkg/LICENSES/MODELS.md"
 cp models/README.md "$pkg/models/README.md"
 if [[ -f README.md ]]; then cp README.md "$pkg/README.md"; fi

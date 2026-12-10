@@ -1,7 +1,7 @@
 """Reference layout boxes from the official PP-DocLayoutV4 model (transformers, CPU).
 
 Usage (from the repo root):
-    scripts/uv.sh run python tools/reference_layout.py <image> [<out.json>]
+    scripts/uv.sh run --group reference python tools/reference_layout.py <image> [<out.json>]
         [--model-dir models/pp-doclayoutv4] [--threshold 0.3]
 
 Writes JSON: {"model", "threshold", "image": {...}, "regions": [{"order", "label", "score",

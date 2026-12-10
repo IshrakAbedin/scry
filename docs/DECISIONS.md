@@ -836,3 +836,32 @@ is now found as the parent of `build/` in `OUT_DIR`. `dist/` is git-ignored.
 
 **Open for the user:** scry itself has no license yet (no `LICENSE` file, no `license`
 field). Choose one before publishing.
+
+## D-43 — CI workflow (2026-12-10)
+
+**Context:** T8.1b. The user wants the workflow committed and will run it, possibly on
+physical machines, later. It has not been run.
+**Decision:** `.github/workflows/ci.yml`. It runs on pushes to `main`, pull requests, and by
+hand.
+- **gate**, on windows-latest, ubuntu-latest, ubuntu-24.04-arm and macos-latest: the stable
+  toolchain, then `scripts/check.sh` under bash (Git Bash on Windows). Rust builds are
+  cached with `Swatinem/rust-cache`; `.cache/native` (PDFium) and `.uv` with
+  `actions/cache`. There are no model weights, so model tests are skipped.
+- **package**, after gate, on the same four runners: `scripts/release.ps1` on Windows and
+  `scripts/release.sh` elsewhere, including the smoke test. The archive is uploaded as an
+  artifact.
+- **cuda-package**, only when run by hand with `cuda: true`: Linux x86_64. It installs the
+  CUDA 12.9 toolkit (`Jimver/cuda-toolkit`; nvcc, cudart, NVRTC, cuBLAS, cuRAND), sets
+  `CUDA_COMPUTE_CAP=80`, runs clippy with `--features cuda`, then `release.sh --cuda
+  --skip-smoke`. Expect to tune it: flash-attention kernels take long to compile, and the
+  action's version and sub-package names are unverified.
+
+**Supporting changes:**
+- `tools/pyproject.toml`: torch, torchvision, transformers and scipy moved to a
+  `reference` dependency group (`scripts/uv.sh add --group reference`; versions unchanged
+  in `uv.lock`). The gate's `scripts/uv.sh run pytest` then needs only Pillow and pytest,
+  instead of several GB of torch/CUDA wheels on every runner. The reference scripts run
+  with `scripts/uv.sh run --group reference python tools/reference_*.py`.
+- `scripts/release.sh` expands its empty feature array safely under `set -u` in bash older
+  than 4.4.
+- `scripts/release.sh` is now executable in git.

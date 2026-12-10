@@ -1,0 +1,140 @@
+# CI for scry (T8.1b; DECISIONS.md D-43). Committed only: pushing and enabling it is up to
+# the maintainer.
+#
+# - gate:    the verification gate (scripts/check.sh: fmt, clippy, tests, tools tests) on
+#            every target platform. Model tests need weights and are not run here.
+# - package: the CPU release package for each platform (scripts/release.*), smoke-tested
+#            from a temporary folder and uploaded as an artifact.
+# - cuda-package: optional and manual (Actions > CI > Run workflow > cuda). Builds the
+#            separate CUDA package on Linux (D-40). Not run yet: treat it as a starting point.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      cuda:
+        description: "Also build the CUDA package (Linux x86_64, untested)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    name: gate (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+      - name: Cache PDFium download and uv
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/native
+            .uv
+          key: ${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('build/pdfium_assets.rs', 'tools/uv.lock') }}
+      - name: Verification gate
+        shell: bash
+        run: scripts/check.sh
+
+  package:
+    name: package (${{ matrix.os }})
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: dist
+      - uses: astral-sh/setup-uv@v6
+      - name: Cache PDFium download and uv
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/native
+            .uv
+          key: ${{ runner.os }}-${{ runner.arch }}-native-${{ hashFiles('build/pdfium_assets.rs', 'tools/uv.lock') }}
+      - name: Build, package and smoke-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/release.ps1
+      - name: Build, package and smoke-test
+        if: runner.os != 'Windows'
+        shell: bash
+        run: scripts/release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scry-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  cuda-package:
+    name: cuda package (ubuntu-latest, untested)
+    if: github.event_name == 'workflow_dispatch' && inputs.cuda
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      # Ampere and newer (D-12). Set explicitly: the runner has no GPU to detect.
+      CUDA_COMPUTE_CAP: "80"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cuda
+      - uses: astral-sh/setup-uv@v6
+      - name: CUDA toolkit
+        uses: Jimver/cuda-toolkit@v0.2.24
+        with:
+          cuda: "12.9.0"
+          method: network
+          sub-packages: '["nvcc", "cudart", "nvrtc", "nvrtc_dev"]'
+          non-cuda-sub-packages: '["libcublas", "libcublas-dev", "libcurand", "libcurand-dev"]'
+      - name: Lint the CUDA build
+        shell: bash
+        run: cargo clippy --all-targets --features cuda -- -D warnings
+      - name: Build and package (no smoke test; the runner has no GPU)
+        shell: bash
+        run: scripts/release.sh --cuda --skip-smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scry-cuda-Linux-X64
+          path: dist/*.tar.gz
+          if-no-files-found: error

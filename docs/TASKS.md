@@ -102,7 +102,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled PDFium library + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | done |
-| T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | todo |
+| T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | done |
 | T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | todo |
 | T8.3 | Final review pass against SPEC; update the spec version; tag only on the user's request | T8.2 | todo |
 
@@ -522,3 +522,15 @@ Green:
 Negative check: without `pdfium.dll` in the package, doctor reports `MISSING PDFium`, so the
 smoke test's `ok PDFium` check fails as intended. The `--cuda` option was written but not
 run.
+
+**2026-12-10 — T8.1b done (D-43), not run.** `.github/workflows/ci.yml`:
+- `gate` and `package` jobs on the 4 target runners;
+- a manual `cuda-package` job (untested).
+
+It parses as YAML (checked with PyYAML in a temporary uv environment). Supporting changes:
+- the reference-only Python dependencies moved to a `reference` group, and tools pytest
+  passes (23) without them;
+- `release.sh` is safe with an empty array on old bash; its re-run passes; it is now
+  executable in git.
+
+Running the workflow (pushing) is up to the user.

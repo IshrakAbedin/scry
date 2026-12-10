@@ -1,7 +1,7 @@
 """Reference recognition from the official PaddleOCR-VL-1.8 model (transformers, CPU, greedy).
 
 Usage (from the repo root):
-    scripts/uv.sh run python tools/reference_recognize.py <image> <task> [<out.json>]
+    scripts/uv.sh run --group reference python tools/reference_recognize.py <image> <task> [<out.json>]
         [--model-dir models/paddleocr-vl-1.8] [--max-new-tokens 512]
 
 <task> is one of: ocr, table, formula, chart. Follows the model card's Transformers usage

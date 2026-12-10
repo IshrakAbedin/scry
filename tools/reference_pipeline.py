@@ -1,7 +1,7 @@
 """Reference end-to-end pipeline: official models through transformers, scry-equivalent glue.
 
 Usage (from the repo root):
-    scripts/uv.sh run python tools/reference_pipeline.py <image> [<out.json>]
+    scripts/uv.sh run --group reference python tools/reference_pipeline.py <image> [<out.json>]
         [--layout-dir models/pp-doclayoutv4] [--recognizer-dir models/paddleocr-vl-1.8]
         [--max-new-tokens 4096]
 
