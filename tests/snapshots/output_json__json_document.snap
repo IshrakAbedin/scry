@@ -1,0 +1,87 @@
+---
+source: tests/output_json.rs
+expression: "render(&document(), &metadata())"
+---
+{
+  "schema_version": 1,
+  "input": "docs/report.pdf",
+  "run": {
+    "scry_version": "0.0.0-test",
+    "models": [
+      {
+        "name": "paddleocr-vl-1.8",
+        "repo": "PaddlePaddle/PaddleOCR-VL-1.8",
+        "revision": "104b2c073daf3dd0fa96d2f1eca46c5002f0e6f5"
+      },
+      {
+        "name": "pp-doclayoutv4",
+        "repo": "PaddlePaddle/PP-DocLayoutV4_safetensors",
+        "revision": "129c3f7aa406953441d56d443ac6883733d69f24"
+      }
+    ],
+    "devices": {
+      "layout": "cpu",
+      "recognize": "cuda:0"
+    },
+    "elapsed_ms": 12345
+  },
+  "pages": [
+    {
+      "number": 1,
+      "width": 1700,
+      "height": 2200,
+      "regions": [
+        {
+          "id": 1,
+          "class": "doc_title",
+          "bbox": [
+            76.65,
+            73.9,
+            674.2,
+            110.66
+          ],
+          "score": 0.8296,
+          "order": 1,
+          "source": "ocr",
+          "content": {
+            "kind": "text",
+            "text": "Annual Report"
+          }
+        },
+        {
+          "id": 2,
+          "class": "table",
+          "bbox": [
+            78.0,
+            525.5,
+            761.6,
+            709.7
+          ],
+          "score": 0.9886,
+          "order": 2,
+          "source": "ocr",
+          "content": {
+            "kind": "table",
+            "html": "<table><tr><td>Q1</td></tr></table>"
+          }
+        },
+        {
+          "id": 3,
+          "class": "image",
+          "bbox": [
+            10.0,
+            800.0,
+            300.0,
+            1000.0
+          ],
+          "score": 0.71,
+          "order": 3,
+          "source": "ocr",
+          "content": {
+            "kind": "figure"
+          }
+        }
+      ]
+    }
+  ]
+}

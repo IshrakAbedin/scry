@@ -502,3 +502,22 @@ string).
 - **Page furniture** (`header`, `footer`, `number`, `header_image`, `footer_image`) is left
   out of Markdown, in the spirit of the official pipeline's Markdown export. JSON keeps it.
 - Multi-page documents start each page with `<!-- page N -->`; single pages have no marker.
+
+## D-30 — JSON output and schema version 1 (2026-12-10)
+
+**Context:** T5.5 (SPEC §2.4); D-15 left run metadata and `schema_version` for this task.
+**Decision:** `output::json::render(&Document, &RunMetadata)` writes pretty-printed JSON
+ending with one `\n`. The shape is
+`{schema_version, input, run: {scry_version, models[{name, repo, revision}], devices: {layout, recognize}, elapsed_ms}, pages}`,
+and pages keep the D-15 shape.
+- `SCHEMA_VERSION = 1`. Added fields do not bump it; removed, renamed or retyped ones do.
+- `input` uses `/` separators on every platform (`portable_path`).
+- Devices are written as backend strings (`cpu`, `cuda:0`, `metal`).
+- Models come from the built-in manifest (pinned revisions).
+- The caller passes the metadata in, so snapshots are deterministic. Per-page or per-stage
+  timings are left for later (additive).
+- `docs/output-schema.md` documents every key. A test collects every key of a rendered
+  document and fails if the schema document does not mention it.
+- `serde_json` moved from a dev-dependency to a normal dependency.
+**Open:** figure paths (`content.path`) must be written relative to the output directory
+with `/` separators. T5.6 creates them.

@@ -9,6 +9,7 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "jpe
 oar-ocr-vl = "0.11.2"
 pdfium-render = "0.9.7"
 serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 sha2 = "0.11.3"
 thiserror = "2.0.21"
 tiff = "0.11.3"
@@ -19,7 +20,6 @@ assert_cmd = "2.2.2"
 insta = "1.49.0"
 predicates = "3.1.4"
 proptest = "1.12.0"
-serde_json = "1.0.157"
 tempfile = "3.27.0"
 
 # Lint policy. The gate also runs clippy with `-D warnings`, so every warning fails CI.
