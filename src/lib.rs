@@ -4,6 +4,7 @@
 
 pub mod cli;
 pub mod device;
+pub mod doctor;
 pub mod document;
 pub mod error;
 pub mod events;

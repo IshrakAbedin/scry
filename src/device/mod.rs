@@ -66,6 +66,27 @@ pub struct StagePlan {
     pub cpu_reason: Option<String>,
 }
 
+/// Probe this machine and build. No GPU backend is compiled in yet, so this reports none;
+/// real Candle CUDA/Metal probes arrive with the accelerator features (T7.1).
+pub fn probe_system() -> Probes {
+    Probes::default()
+}
+
+impl std::fmt::Display for Device {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Device::Cpu => f.write_str("CPU"),
+            Device::Cuda { ordinal } => write!(f, "CUDA {ordinal}"),
+            Device::Metal => f.write_str("Metal"),
+        }
+    }
+}
+
+/// Whether one probed GPU can be used, and if not, why.
+pub fn gpu_usability(gpu: &GpuCandidate) -> Result<Device, String> {
+    usable(gpu).ok_or_else(|| candidate_reason(gpu))
+}
+
 /// Resolve the requested device: the `--device` flag, else `SCRY_DEVICE`, else auto.
 /// An empty env var counts as unset; an invalid one is a usage error (only when it is used).
 pub fn requested_device(flag: Option<DeviceArg>, env: Option<&str>) -> Result<Requested, Error> {
@@ -139,25 +160,29 @@ fn unavailable_reason(probes: &Probes) -> String {
             .collect::<Vec<_>>()
             .join("; ");
     }
-    let (min_major, min_minor) = MIN_COMPUTE_CAPABILITY;
     probes
         .gpus
         .iter()
-        .map(|gpu| match gpu {
-            GpuCandidate::Cuda {
-                name, init: Err(e), ..
-            }
-            | GpuCandidate::Metal { name, init: Err(e) } => format!("{name}: {e}"),
-            GpuCandidate::Cuda {
-                name,
-                compute_capability: (major, minor),
-                ..
-            } => format!(
-                "{name} has compute capability {major}.{minor}; scry needs \
-                 {min_major}.{min_minor} or newer"
-            ),
-            GpuCandidate::Metal { name, .. } => format!("{name} is not usable"),
-        })
+        .map(candidate_reason)
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+fn candidate_reason(gpu: &GpuCandidate) -> String {
+    let (min_major, min_minor) = MIN_COMPUTE_CAPABILITY;
+    match gpu {
+        GpuCandidate::Cuda {
+            name, init: Err(e), ..
+        }
+        | GpuCandidate::Metal { name, init: Err(e) } => format!("{name}: {e}"),
+        GpuCandidate::Cuda {
+            name,
+            compute_capability: (major, minor),
+            ..
+        } => format!(
+            "{name} has compute capability {major}.{minor}; scry needs \
+                 {min_major}.{min_minor} or newer"
+        ),
+        GpuCandidate::Metal { name, .. } => format!("{name} is not usable"),
+    }
 }

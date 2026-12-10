@@ -2,8 +2,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use scry::cli::{Command, models_cmd, parse_from};
+use scry::doctor::{SystemProbes, build_report};
 use scry::error::ExitStatus;
 use scry::models::resolve_models_dir;
+use scry::ui::doctor::render_plain;
 
 fn main() -> ExitCode {
     let cli = match parse_from(std::env::args_os()) {
@@ -23,8 +25,16 @@ fn main() -> ExitCode {
                 }
             }
         }
-        // `doctor` arrives in T2.8, document parsing in M5.
-        Some(Command::Doctor) => not_implemented("`doctor`"),
+        Some(Command::Doctor) => {
+            let probes = SystemProbes {
+                models_dir: models_dir.clone(),
+            };
+            let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+            let report = build_report(&probes, &models_dir, env!("CARGO_PKG_VERSION"), &platform);
+            print!("{}", render_plain(&report));
+            report.exit_status()
+        }
+        // Document parsing arrives in M5.
         None => not_implemented("document parsing"),
     };
     ExitCode::from(status.code())

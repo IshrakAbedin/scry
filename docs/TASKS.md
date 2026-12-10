@@ -44,7 +44,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes (probes include CUDA compute capability; < 8.0 counts as unusable, D-12) | T2.3 | done |
 | T2.6 | `ProgressEvent` enum and channel; a no-op renderer and a recording renderer for tests | T2.1 | done |
 | T2.7 | Model locator: resolve paths (flag, then env, then default); `models/manifest.toml` format; sha256 verify; `scry models list/verify/where`; tests with temporary dirs | T2.3 | done |
-| T2.8 | `scry doctor` built on probe traits; snapshot test of the plain output | T2.5, T2.7 | todo |
+| T2.8 | `scry doctor` built on probe traits; snapshot test of the plain output | T2.5, T2.7 | done |
 
 ## M3 — Ingest
 
@@ -254,3 +254,13 @@ all 4 files `verified`.
 failed (clippy `type_complexity` in `tests/models_locator.rs`): the agent's command chain
 checked grep's exit status instead of the gate's. Fixed in the next commit with a `Row` type
 alias. From now on the gate's own exit code decides whether to commit.
+
+**2026-12-10 — T2.8 done (D-19); M2 complete.** Red: `tests/doctor.rs` failed with `E0432
+unresolved import scry::doctor / scry::ui::doctor`. Green: report from probe traits; 2
+reviewed `insta` snapshots (healthy CUDA machine; pre-Ampere GPU with PDFium and models
+missing). The first draft of the broken snapshot repeated the GPU name in the reason; that
+was fixed before accepting. ASCII-only check; the CLI exits 4 on an empty models dir. On the
+dev machine `scry doctor` reports Ready (CPU, PDFium found, all model files present).
+**M2 exit criteria met:** `scry --help` and `scry doctor` work and are tested, argument
+parsing is tested, and device selection is fully unit-tested. Next: M3, T3.1 (fixture
+generator extended). Per D-14, consider the CI gate job (part of T8.1b) now.

@@ -2,6 +2,8 @@
 
 use std::sync::mpsc;
 
+pub mod doctor;
+
 use crate::events::ProgressEvent;
 
 /// Turns progress events into output (on stderr, for the real renderers).

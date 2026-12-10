@@ -47,8 +47,8 @@ pub fn library_dirs(exe: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-/// Bind to the bundled PDFium library.
-pub fn bind() -> Result<Pdfium, PdfError> {
+/// Find the bundled PDFium library without loading it.
+pub fn locate() -> Result<PathBuf, PdfError> {
     let dirs = std::env::current_exe()
         .map(|exe| library_dirs(&exe))
         .unwrap_or_default()
@@ -59,12 +59,17 @@ pub fn bind() -> Result<Pdfium, PdfError> {
     for dir in dirs {
         let path = Pdfium::pdfium_platform_library_name_at_path(&dir);
         if path.is_file() {
-            let bindings = Pdfium::bind_to_library(&path)?;
-            return Ok(Pdfium::new(bindings));
+            return Ok(path);
         }
         searched.push(path);
     }
     Err(PdfError::LibraryNotFound { searched })
+}
+
+/// Bind to the bundled PDFium library.
+pub fn bind() -> Result<Pdfium, PdfError> {
+    let bindings = Pdfium::bind_to_library(locate()?)?;
+    Ok(Pdfium::new(bindings))
 }
 
 /// Debug builds also look in the repo-local build cache (DECISIONS.md D-8).

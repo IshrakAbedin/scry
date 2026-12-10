@@ -273,3 +273,16 @@ damaged); `where` prints source URL (pinned revision), destination and approxima
 Reports go to stdout because they are the command's output. `models::require` gives the
 pipeline a `ModelMissing` error (exit 4, hint `scry models where`). New dependencies: `toml`
 (manifest), `sha2` (runtime hashing, already a build dependency), `tempfile` (dev).
+
+## D-19 — `scry doctor` (2026-12-10)
+
+**Context:** T2.8 (SPEC §5).
+**Decision:** `doctor::build_report` turns `DoctorProbes` (GPUs, PDFium, model files) into a
+`DoctorReport`; `ui::doctor::render_plain` prints it to stdout as ASCII (tags `ok`, `--`,
+`MISSING`, `BAD`; no colours). The rich version comes in T6.6. Exit 0 means ready for a CPU
+run (PDFium and every model file present); otherwise 4. A missing or too-old GPU is a `--`
+note, not a failure. **Deviation from SPEC §5:** model files are checked for presence and size
+only, not sha256, because hashing about 2 GB takes several seconds. The report says so and
+points to `scry models verify`. `ingest::pdfium::locate()` finds the library without loading
+it. `device::probe_system()` reports no GPU backend until the accelerator features exist
+(T7.1). Snapshots (`insta`) use fake probes, so they are the same on every OS.
