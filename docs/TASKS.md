@@ -305,3 +305,11 @@ across spellings; an empty directory as an error; a batch that continues past fa
 exit 3 and FileFinished for every entry; exit 0/1/3; missing models stopping the batch with
 exit 4 after one call. Open item for the run wiring: a directory expanding to several files
 needs `--output` (see D-23).
+
+**2026-12-10 — M3 complete.** Exit criteria met:
+- Every supported format loads from fixtures (T3.2, T3.3).
+- Page ranges work against real page counts (T3.3).
+- Corrupt, empty and unsupported files give clean per-file `Error::Input` (T3.2, T3.3, T3.5).
+- Text-layer detection is tested on synthetic stats and on real PDFs (T3.4).
+
+Next: M4, T4.1. The PaddleX post-processing choice for T4.3 is still open (see S5).
