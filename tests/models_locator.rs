@@ -48,13 +48,21 @@ fn write(dir: &Path, rel: &str, content: &str) {
     fs::write(path, content).unwrap();
 }
 
+/// (flag, env, dev fallback, expected models dir)
+type Row<'a> = (
+    Option<&'a Path>,
+    Option<&'a OsStr>,
+    Option<&'a Path>,
+    PathBuf,
+);
+
 #[test]
 fn models_dir_resolution_order() {
     let exe_dir = Path::new("opt").join("scry");
     let dev = Path::new("repo").join("models");
     let flag = PathBuf::from("from flag");
     let env = OsStr::new("from env");
-    let table: [(Option<&Path>, Option<&OsStr>, Option<&Path>, PathBuf); 6] = [
+    let table: [Row; 6] = [
         (Some(&flag), Some(env), Some(&dev), flag.clone()),
         (None, Some(env), Some(&dev), PathBuf::from("from env")),
         (None, Some(OsStr::new("")), None, exe_dir.join("models")),

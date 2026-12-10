@@ -249,3 +249,8 @@ import scry::models`. Green: 8 tests (resolution order with dev fallback, builti
 manifest validation, per-file status with a non-ASCII temp dir, `require`, `where_text`, CLI
 `verify` exits 4 on an empty dir, `list`/`where` exit 0). Manual check on the real models:
 all 4 files `verified`.
+
+**2026-12-10 — Gate slip, fixed.** Commit 2a3873b (T2.7) was made while `scripts/check.sh`
+failed (clippy `type_complexity` in `tests/models_locator.rs`): the agent's command chain
+checked grep's exit status instead of the gate's. Fixed in the next commit with a `Row` type
+alias. From now on the gate's own exit code decides whether to commit.
