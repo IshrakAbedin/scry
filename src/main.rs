@@ -1,12 +1,15 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::mpsc;
 
-use scry::cli::{Command, models_cmd, parse_from, run};
+use scry::cli::{Cli, Command, models_cmd, parse_from, run};
 use scry::doctor::{SystemProbes, build_report};
 use scry::error::{Error, ExitStatus};
-use scry::events::{FileOutcome, ProgressEvent, ProgressSink};
+use scry::events::ProgressEvent;
 use scry::models::resolve_models_dir;
 use scry::ui::doctor::render_plain;
+use scry::ui::plain::PlainRenderer;
+use scry::ui::{Mode, Renderer, TermInfo, choose_mode, pump};
 
 fn main() -> ExitCode {
     let cli = match parse_from(std::env::args_os()) {
@@ -35,15 +38,7 @@ fn main() -> ExitCode {
             print!("{}", render_plain(&report));
             report.exit_status()
         }
-        None => {
-            let sink = StderrReport {
-                quiet: cli.global.quiet,
-            };
-            match run::run(&cli.run, &models_dir, &mut std::io::stdout().lock(), &sink) {
-                Ok(status) => status,
-                Err(err) => report_error(&err),
-            }
-        }
+        None => run_documents(&cli, &models_dir),
     };
     ExitCode::from(status.code())
 }
@@ -56,26 +51,34 @@ fn report_error(err: &Error) -> ExitStatus {
     err.exit_status()
 }
 
-/// Minimal progress reporting until the M6 renderers: failures always, notes unless `-q`.
-/// Everything goes to stderr; stdout carries document output only.
-struct StderrReport {
-    quiet: bool,
+/// Run the document pipeline on the main thread while a renderer thread draws its
+/// progress events on stderr (DECISIONS.md D-35). Run-level errors are printed after the
+/// renderer has finished, so the two never interleave.
+fn run_documents(cli: &Cli, models_dir: &Path) -> ExitStatus {
+    let term = TermInfo::detect();
+    let mode = choose_mode(cli.global.progress, cli.global.quiet, &term);
+    let (tx, rx) = mpsc::channel::<ProgressEvent>();
+    let renderer = std::thread::spawn(move || {
+        let mut renderer = make_renderer(mode);
+        pump(&rx, renderer.as_mut(), None);
+    });
+    let result = run::run(&cli.run, models_dir, &mut std::io::stdout().lock(), &tx);
+    drop(tx);
+    // A panicking renderer must not hide the run's result.
+    let _ = renderer.join();
+    match result {
+        Ok(status) => status,
+        Err(err) => report_error(&err),
+    }
 }
 
-impl ProgressSink for StderrReport {
-    fn emit(&self, event: ProgressEvent) {
-        match event {
-            ProgressEvent::FileFinished {
-                outcome: FileOutcome::Failed { message, hint },
-                ..
-            } => {
-                eprintln!("scry: {message}");
-                if let Some(hint) = hint {
-                    eprintln!("  {hint}");
-                }
-            }
-            ProgressEvent::Note { message } if !self.quiet => eprintln!("scry: note: {message}"),
-            _ => {}
+fn make_renderer(mode: Mode) -> Box<dyn Renderer> {
+    let version = env!("CARGO_PKG_VERSION");
+    match mode {
+        Mode::Quiet => Box::new(PlainRenderer::new(std::io::stderr(), true, version)),
+        // Rich (T6.4) and JSON-lines (T6.3) renderers replace these.
+        Mode::Rich | Mode::Plain | Mode::Json => {
+            Box::new(PlainRenderer::new(std::io::stderr(), false, version))
         }
     }
 }

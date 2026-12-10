@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use crate::cli::ProgressArg;
 
 pub mod doctor;
+pub mod format;
+pub mod plain;
 
 use crate::events::ProgressEvent;
 

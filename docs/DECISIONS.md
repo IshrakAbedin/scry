@@ -623,3 +623,24 @@ Mode rules (`choose_mode`):
 
 Colour (`color_enabled`) is used only in rich mode, and never with `--no-color` or a
 non-empty `NO_COLOR`. Plain and JSON never contain ANSI codes.
+
+## D-35 — Plain and quiet rendering; renderer thread (2026-12-10)
+
+**Context:** T6.2 (SPEC §5: plain mode is one line per event, with no ANSI).
+**Decision:** `ui::plain::PlainRenderer` prints **finished work**, not every event. That keeps
+CI logs calm and the output independent of timing:
+- the header (version, input count, devices) and notes;
+- `[i/n] path (N pages)`;
+- per page: regions found, "recognized N regions in T", and "page p/P done in T (ocr|text
+  layer)", where T is the sum of that page's step times;
+- per file: the output (or `stdout`) with its time, or the failure plus its hint;
+- a final summary line.
+
+`StepStarted` and `RegionRecognized` print nothing. Paths are shown with `/` on every
+platform (as in the JSON, D-30). Durations look like `4ms`, `0.4s`, `1m 01s`, `1h 02m`.
+**Quiet mode** is the same renderer with `quiet = true`: only failures, as
+`scry: <message>` plus the indented hint.
+**Wiring:** `main` sends events through an `mpsc` channel to a renderer thread on stderr
+(`pump`). The pipeline runs on the main thread. Run-level errors are printed after the
+renderer finishes, so lines never interleave. Until T6.3 and T6.4 land, rich and JSON modes
+use the plain renderer.

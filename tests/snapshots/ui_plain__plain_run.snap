@@ -1,0 +1,15 @@
+---
+source: tests/ui_plain.rs
+expression: "render(false, &scripted_run())"
+---
+scry 0.1.0: 2 inputs on CPU
+note: NVIDIA GeForce GTX 1060 has compute capability 6.1; scry needs 8.0 or newer
+[1/2] docs/report.pdf (2 pages)
+[1/2] page 1/2: 3 regions found
+[1/2] page 1/2: recognized 2 regions in 1m 01s
+[1/2] page 1/2 done in 1m 04s (ocr)
+[1/2] page 2/2 done in 11ms (text layer)
+[1/2] done: 2 pages, 4 regions -> out/report.md (1m 04s)
+[2/2] failed: scans/broken.png: could not decode the image: invalid PNG signature
+      Check that the file opens in an image viewer.
+finished: 1 of 2 files succeeded, 1 failed (1m 04s)

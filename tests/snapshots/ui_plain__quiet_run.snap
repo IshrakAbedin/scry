@@ -1,0 +1,6 @@
+---
+source: tests/ui_plain.rs
+expression: "render(true, &scripted_run())"
+---
+scry: scans/broken.png: could not decode the image: invalid PNG signature
+  Check that the file opens in an image viewer.

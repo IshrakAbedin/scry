@@ -47,3 +47,5 @@ pub fn normalised_edit_distance(a: &str, b: &str) -> f64 {
     }
     prev[b.len()] as f64 / a.len().max(b.len()) as f64
 }
+
+pub mod events;

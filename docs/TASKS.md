@@ -82,7 +82,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | T6.1 | Choose UI crates (record the decision); renderer trait; TTY/NO_COLOR/width detection, injectable for tests | T2.6 | done |
-| T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | todo |
+| T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | done |
 | T6.3 | JSON-lines renderer; schema test | T6.1 | todo |
 | T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | todo |
 | T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | todo |
@@ -421,3 +421,9 @@ Next: M6 (terminal UI), starting with T6.1.
 and `E0609` (no ticks field). Green: 6 tests covering auto/explicit/quiet modes; `NO_COLOR`
 (an empty value is ignored), `--no-color`, and no ANSI outside rich mode; the default width
 and narrow threshold; pump ticking while idle and finishing; pump without ticks.
+
+**2026-12-10 — T6.2 done (D-35).** Red: `E0432` for `common::events` and `scry::ui::plain`.
+Green: 5 tests: 2 reviewed snapshots (plain run, quiet run) from a shared scripted event
+sequence (`tests/common/events.rs`), no ANSI in plain output, the stdout target, and
+duration formats. `main` now renders through a channel and a renderer thread; the run_cli
+tests still pass.
