@@ -18,7 +18,7 @@ Legend: **AC** = acceptance criteria · **Dep** = dependencies · 🔽 = needs a
 | T0.2 | `git init`; check that `.gitignore` is present and correct; initial commit of the bootstrap docs | T0.1 | done |
 | T0.3 | Check that `.cargo/config.toml` exists (sets `ORT_CACHE_DIR` to the repo-local `.cache/ort`); `cargo init --name <name>` (binary crate, edition 2024); split into `lib.rs` + thin `main.rs`; add `[lints]` (clippy `-D warnings` policy); add a smoke test asserting that `--version` works (via `assert_cmd`, added with `cargo add --dev`) | T0.2 | done |
 | T0.4 | `scripts/uv.sh init --bare` (creates `tools/pyproject.toml`); `scripts/uv.sh python pin 3.12`; confirm that `scripts/uv.sh cache dir` and `scripts/uv.sh python dir` print paths **inside the repo**; `scripts/uv.sh add --dev pytest`; add a trivial passing `tools/tests/test_smoke.py`; check that `tools/.venv` and `.uv/` are ignored by git; commit `pyproject.toml` + `uv.lock` + `.python-version` | T0.2 | done |
-| T0.5 | Add `scripts/check.sh` **and** `scripts/check.ps1` to run the full verification gate (§4); confirm that each exits non-zero when any step fails | T0.3, T0.4 | todo |
+| T0.5 | Add `scripts/check.sh` **and** `scripts/check.ps1` to run the full verification gate (§4); confirm that each exits non-zero when any step fails | T0.3, T0.4 | done |
 
 **AC for M0:** clean clone, then `scripts/check.sh` passes; `git status` is clean; nothing
 has been written outside the repo, apart from the cargo registry cache.
@@ -134,3 +134,10 @@ Green after adding `clap` derive. Gate: fmt, clippy -D warnings and tests all pa
 `tools/.venv/Scripts/python.exe`. `tools/.venv`, `.uv/`, `__pycache__` and `.pytest_cache` are
 git-ignored. `tools/tests/test_smoke.py` passes through both wrappers. Note: uv 0.10 warns that
 `--project` with `uv init` is deprecated; this only affects re-running init, not other commands.
+
+**2026-12-10 — T0.5 done; M0 complete.** `scripts/check.sh` and `scripts/check.ps1` run fmt,
+clippy, cargo test, the gated model tests (when `SCRY_MODEL_TESTS=1`) and pytest (when
+`tools/tests` exists). The pass case exits 0. One failure was injected per step and both scripts
+exited non-zero each time: fmt 1/1, clippy 101/101, cargo test 101/101, pytest 1/1 (sh/ps1).
+The git executable bit is now set on `scripts/check.sh` and `scripts/uv.sh`, so they run
+directly on Linux/macOS. Next: S1 (PDFium spike).
