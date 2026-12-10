@@ -1,0 +1,22 @@
+---
+source: tests/doctor.rs
+expression: "render_rich(&report, false)"
+---
+scry 0.0.0-test (windows x86_64)
+
+Devices
+  ✓ CPU
+  ! CUDA 0: NVIDIA GeForce GTX 1060 (compute capability 6.1): needs 8.0 or newer
+    --device auto uses CPU
+
+Libraries
+  ✗ PDFium: not found (looked in: pdfium.dll)
+
+Models (models)
+  ✗ paddleocr-vl-1.8/model.safetensors  1.92 GB (missing)
+  ✗ pp-doclayoutv4/model.safetensors    137.7 MB (wrong size: 1.00 KB)
+    sha256 is not checked here; run `scry models verify`.
+
+✗ Not ready: PDFium library missing; 2 model files missing or incomplete.
+  Run `scry models where` for download instructions.
+  Reinstall scry; the PDFium library ships next to the binary.

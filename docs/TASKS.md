@@ -86,7 +86,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T6.3 | JSON-lines renderer; schema test | T6.1 | done |
 | T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | done |
 | T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | done |
-| T6.6 | Rich output for `doctor` and `models` | T6.4, T2.8 | todo |
+| T6.6 | Rich output for `doctor` and `models` | T6.4, T2.8 | done |
 
 ## M7 — GPU + performance
 
@@ -460,3 +460,23 @@ in `tests/ui_summary.rs`:
 
 The `ui_rich__rich_final` snapshot was re-reviewed, since it now shows the box and table.
 Rich mode in `main` boxes run-level errors. Not seen on a real interactive terminal.
+
+**2026-12-10 — T6.6 done (D-39); M6 complete.** Red: `E0432 ReportStyle, render_rich`;
+`E0061 models_cmd::run` arity. During review, the rich doctor snapshot lost the difference
+between missing and damaged files (both `✗`); fixed by adding "(missing)". Green:
+- 3 new doctor tests: rich healthy and broken snapshots, colour only on request;
+- 4 in `tests/ui_reports.rs`: a rich `models verify` snapshot, plain output staying ASCII,
+  colour gating, and the `ReportStyle` choice for tty, pipe, plain, json, rich, `--no-color`
+  and `NO_COLOR`.
+
+The existing plain doctor and models snapshots and CLI tests are unchanged. Manual check:
+`scry models list --progress rich` through a pipe gives symbols and colour, and `scry doctor`
+through a pipe stays plain.
+
+M6 exit criteria are met. There are snapshots for plain, quiet, JSON-lines, rich (mid-run,
+final, narrow) and summary/boxes. Narrow and NO_COLOR behaviour are tested (ui_env,
+ui_rich, ui_summary, ui_reports). Still to do: a visual check of rich mode in a real
+interactive terminal, which the agent's piped shell cannot show.
+
+Next: M7 (GPU + performance), starting with T7.1. It needs a compute-capability ≥ 8.0
+GPU for the real probes (D-12), and this machine has a GTX 1060.

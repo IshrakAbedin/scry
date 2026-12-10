@@ -8,11 +8,11 @@ use scry::doctor::{SystemProbes, build_report};
 use scry::error::{Error, ExitStatus};
 use scry::events::ProgressEvent;
 use scry::models::{Manifest, resolve_models_dir};
-use scry::ui::doctor::render_plain;
+use scry::ui::doctor::{render_plain, render_rich};
 use scry::ui::json::{JsonRenderer, run_error_json};
 use scry::ui::plain::PlainRenderer;
 use scry::ui::rich::{RichOptions, RichRenderer, error_box};
-use scry::ui::{Mode, Renderer, TermInfo, choose_mode, color_enabled, pump};
+use scry::ui::{Mode, Renderer, ReportStyle, TermInfo, choose_mode, color_enabled, pump};
 
 fn main() -> ExitCode {
     let cli = match parse_from(std::env::args_os()) {
@@ -24,7 +24,8 @@ fn main() -> ExitCode {
 
     let status = match cli.command {
         Some(Command::Models { action }) => {
-            match models_cmd::run(action, &models_dir, &mut std::io::stdout().lock()) {
+            let style = report_style(&cli);
+            match models_cmd::run(action, &models_dir, &mut std::io::stdout().lock(), style) {
                 Ok(status) => status,
                 Err(err) => {
                     eprintln!("scry: {err}");
@@ -38,12 +39,33 @@ fn main() -> ExitCode {
             };
             let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
             let report = build_report(&probes, &models_dir, env!("CARGO_PKG_VERSION"), &platform);
-            print!("{}", render_plain(&report));
+            let style = report_style(&cli);
+            if style.rich {
+                print!("{}", render_rich(&report, style.color));
+            } else {
+                print!("{}", render_plain(&report));
+            }
             report.exit_status()
         }
         None => run_documents(&cli, &models_dir),
     };
     ExitCode::from(status.code())
+}
+
+/// Plain or rich for stdout reports; rich needs a VT-capable terminal (or `--progress rich`).
+fn report_style(cli: &Cli) -> ReportStyle {
+    let stdout = console::Term::stdout();
+    let term = TermInfo {
+        is_tty: stdout.is_term() && stdout.features().colors_supported(),
+        width: None,
+    };
+    let no_color_env = std::env::var("NO_COLOR").ok();
+    ReportStyle::choose(
+        cli.global.progress,
+        &term,
+        cli.global.no_color,
+        no_color_env.as_deref(),
+    )
 }
 
 fn report_error(err: &Error) -> ExitStatus {

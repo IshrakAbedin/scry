@@ -9,7 +9,7 @@ use scry::device::{Backend, GpuCandidate, Probes};
 use scry::doctor::{DoctorProbes, LibraryStatus, build_report};
 use scry::error::ExitStatus;
 use scry::models::{FileEntry, FileReport, FileStatus};
-use scry::ui::doctor::render_plain;
+use scry::ui::doctor::{render_plain, render_rich};
 
 struct Fake {
     gpus: Probes,
@@ -144,4 +144,35 @@ fn cli_doctor_runs_and_reports_missing_models() {
         .stdout(predicate::str::contains("PDFium"))
         .stdout(predicate::str::contains("MISSING"))
         .stdout(predicate::str::contains("scry models where"));
+}
+
+// T6.6: the rich checklist (D-39).
+
+#[test]
+fn rich_healthy_report() {
+    let report = build_report(
+        &healthy_cuda(),
+        &PathBuf::from("models"),
+        "0.0.0-test",
+        "linux x86_64",
+    );
+    insta::assert_snapshot!("doctor_rich_healthy", render_rich(&report, false));
+}
+
+#[test]
+fn rich_broken_report() {
+    let report = build_report(
+        &broken_old_gpu(),
+        &PathBuf::from("models"),
+        "0.0.0-test",
+        "windows x86_64",
+    );
+    insta::assert_snapshot!("doctor_rich_broken", render_rich(&report, false));
+}
+
+#[test]
+fn rich_report_colours_only_when_asked() {
+    let report = build_report(&broken_old_gpu(), &PathBuf::from("models"), "0", "x");
+    assert!(render_rich(&report, true).contains("\u{1b}["));
+    assert!(!render_rich(&report, false).contains('\u{1b}'));
 }

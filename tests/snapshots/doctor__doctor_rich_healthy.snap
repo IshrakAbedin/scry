@@ -1,0 +1,20 @@
+---
+source: tests/doctor.rs
+expression: "render_rich(&report, false)"
+---
+scry 0.0.0-test (linux x86_64)
+
+Devices
+  ✓ CPU
+  ✓ CUDA 0: NVIDIA GeForce RTX 4070 (compute capability 8.9)
+    --device auto uses CUDA 0
+
+Libraries
+  ✓ PDFium: pdfium.dll
+
+Models (models)
+  ✓ paddleocr-vl-1.8/model.safetensors  1.92 GB
+  ✓ pp-doclayoutv4/model.safetensors    137.7 MB
+    sha256 is not checked here; run `scry models verify`.
+
+✓ Ready.

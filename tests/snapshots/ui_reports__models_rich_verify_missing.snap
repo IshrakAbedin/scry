@@ -1,0 +1,11 @@
+---
+source: tests/ui_reports.rs
+expression: text
+---
+Models directory: <models>
+  ✗ paddleocr-vl-1.8/model.safetensors  1.92 GB · missing
+  ✗ paddleocr-vl-1.8/tokenizer.json     11.2 MB · missing
+  ✗ paddleocr-vl-1.8/tokenizer.model    1.61 MB · missing
+  ✗ pp-doclayoutv4/model.safetensors    137.7 MB · missing
+
+Run `scry models where` for download instructions.

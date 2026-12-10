@@ -714,3 +714,24 @@ which avoids adding dependencies for about 150 lines of layout code.
   - Under 60 columns, `✗ message` plus an indented hint replaces the box.
   - Used for failed files and, in rich mode, for run-level errors in `main`. Plain, quiet
     and JSON modes are unchanged.
+
+## D-39 — Rich `doctor` and `models` (2026-12-10)
+
+**Context:** T6.6.
+**Decision:** both commands write to **stdout**, so `ReportStyle::choose` applies the
+progress-mode rules (D-34) to stdout rather than stderr:
+- rich on a VT-capable terminal or with `--progress rich`;
+- plain with `--progress plain|json`, or when piped;
+- colour per `color_enabled`.
+
+Plain output is byte-for-byte unchanged (ASCII tags `ok -- MISSING BAD`), and its existing
+snapshots still pass.
+
+Rich output uses the same layout with these differences:
+- `✓` (green) / `!` (yellow) / `✗` (red) instead of the tags;
+- bold headings, with explanatory lines and hints dimmed;
+- a final `✓ Ready.` or `✗ Not ready: …`.
+
+Because `✗` covers both missing and damaged files, rich doctor adds "(missing)", and rich
+`models` shows `size · status`. Run-time warnings and boxes are not used here: the doctor
+report is a checklist, not an error.

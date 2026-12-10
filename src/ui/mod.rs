@@ -138,3 +138,34 @@ impl Renderer for RecordingRenderer {
         self.finished = true;
     }
 }
+
+/// How a stdout report (`scry doctor`, `scry models`) is drawn (DECISIONS.md D-39).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReportStyle {
+    /// Unicode symbols (✓ ! ✗) instead of ASCII tags.
+    pub rich: bool,
+    pub color: bool,
+}
+
+impl ReportStyle {
+    /// ASCII tags, no colour: pipes, CI, `--progress plain|json`.
+    pub const PLAIN: Self = Self {
+        rich: false,
+        color: false,
+    };
+
+    /// Same rules as the progress mode, applied to stdout: rich on a terminal or with
+    /// `--progress rich`; colour per `color_enabled`.
+    pub fn choose(
+        progress: ProgressArg,
+        stdout: &TermInfo,
+        no_color_flag: bool,
+        no_color_env: Option<&str>,
+    ) -> Self {
+        let mode = choose_mode(progress, false, stdout);
+        Self {
+            rich: mode == Mode::Rich,
+            color: color_enabled(mode, no_color_flag, no_color_env),
+        }
+    }
+}
