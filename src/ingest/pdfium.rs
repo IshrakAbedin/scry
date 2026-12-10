@@ -123,12 +123,17 @@ fn dev_lib_dir() -> Option<PathBuf> {
     }
 }
 
+// The pinned PDFium assets, shared with build.rs, for the tests below. Declared at file
+// scope: here `#[path]` is relative to `src/ingest/`, which exists. Inside the inline `tests`
+// module it would start from the non-existent `src/ingest/pdfium/tests/`, which only Windows
+// tolerates (it normalises `..` as text; Linux and macOS resolve it on disk).
+#[cfg(test)]
+#[path = "../../build/pdfium_assets.rs"]
+mod pdfium_assets;
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[path = "../../../../build/pdfium_assets.rs"]
-    mod pdfium_assets;
 
     #[test]
     fn library_dirs_for_installed_binary_is_its_folder() {

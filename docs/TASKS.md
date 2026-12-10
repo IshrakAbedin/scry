@@ -563,3 +563,12 @@ CI is committed but not run (pushing is up to the user).
 **2026-12-10 — License (D-45).** The user chose MIT, in Mohammad Ishrak Abedin's name. The
 LICENSE file, Cargo metadata, README and SPEC are updated, and the release scripts ship
 `LICENSE`. Afterwards, `v0.1.0` was tagged at the user's request.
+
+**2026-12-10 — CI fix after the first push.** The Linux and macOS jobs failed at
+`cargo fmt` on `src/ingest/pdfium.rs`. Its test-only `#[path = "../../../../build/…"]` sat
+inside the inline `tests` module, so the path started from the non-existent
+`src/ingest/pdfium/tests/`. Windows normalises `..` as text; POSIX resolves it on disk.
+Reproduced with Git Bash's POSIX path lookup. Fixed by declaring the module at file scope
+(`../../build/…` from `src/ingest/`). Regression test: `tests/portable_paths.rs` requires
+file-scope `#[path]` attributes that resolve step by step; it fails on the old code. Tag
+`v0.1.0` was moved to the fix at the user's request.
