@@ -157,3 +157,17 @@ them into HTML (used in T5.2/T5.4).
 **Also fixed:** in release builds, `ingest::pdfium::bind` had an unneeded `mut` (the dev
 fallback is debug-only), which gave a warning that the debug-mode clippy gate cannot see.
 **Go/no-go:** **GO**, CPU on Windows x86_64. GPU and the other targets are covered by S4.
+
+## D-12 — NVIDIA GPUs below compute capability 8.0 fall back to the CPU (2026-12-10)
+
+**Context:** The S4 pre-check found that `oar-ocr-vl`'s `cuda` feature (custom kernels plus
+`candle-flash-attn`) needs compute capability ≥ 8.0. The dev machine's GTX 1060 is 6.1.
+The options were: accept CPU fallback, investigate generic Candle CUDA without those kernels,
+or a hybrid backend.
+**Decision (user):** Accept it. Pre-Ampere NVIDIA GPUs are treated as "no usable GPU".
+**Consequences:** The device probe (T2.5/T7.1) must check the compute capability as well as
+driver presence. `--device auto` uses the CPU on such GPUs; `--device gpu` fails with an
+actionable message; `scry doctor` reports the GPU, its compute capability and the 8.0
+requirement. CUDA builds must set `CUDA_COMPUTE_CAP` explicitly (≥ 80), not rely on
+`nvidia-smi` on the build machine. S4 checks that such a binary starts and runs on CPU on a
+machine with an older GPU, which this dev machine is.

@@ -100,6 +100,10 @@ input file(s)
   Both stages run on Candle, so there is one device per run. Non-NVIDIA GPUs on Windows and
   Linux (AMD, Intel) use the CPU. That was already true for the recognizer in v0.1; only the
   layout stage loses the DirectML candidate (D-9).
+- **NVIDIA GPUs need compute capability ≥ 8.0** (Ampere / RTX 30-series or newer), because
+  `oar-ocr-vl`'s CUDA kernels and flash-attention require it. Older NVIDIA GPUs count as
+  "no usable GPU": `auto` uses the CPU, `gpu` fails with a message naming the GPU and the
+  requirement, and `scry doctor` explains it (D-12).
 
 - `auto`: probe the platform's accelerators (driver/runtime present, Candle device
   initializes). If they work, use them; otherwise use the CPU and note it once in the UI.

@@ -41,7 +41,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T2.2 | Error model (`thiserror`) and exit-code mapping as in SPEC §4; table-driven tests | T2.1 | todo |
 | T2.3 | CLI definition (clap derive) for all SPEC §4 flags and subcommands; parsing tests, including invalid combinations | T2.2 | todo |
 | T2.4 | Page-range parser (`1-3,7,10-`) with property-style edge-case tests | T2.3 | todo |
-| T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes | T2.3 | todo |
+| T2.5 | Device selection: `select(requested, probes) -> StagePlan` as a pure function; env/flag precedence; full truth-table tests with fake probes (probes include CUDA compute capability; < 8.0 counts as unusable, D-12) | T2.3 | todo |
 | T2.6 | `ProgressEvent` enum and channel; a no-op renderer and a recording renderer for tests | T2.1 | todo |
 | T2.7 | Model locator: resolve paths (flag, then env, then default); `models/manifest.toml` format; sha256 verify; `scry models list/verify/where`; tests with temporary dirs | T2.3 | todo |
 | T2.8 | `scry doctor` built on probe traits; snapshot test of the plain output | T2.5, T2.7 | todo |
@@ -195,3 +195,6 @@ compute capability ≥ 8.0 (Ampere or newer). They are compiled for the oldest G
 would run on CPU under D-9. Options for the user: accept CPU fallback below sm80;
 investigate Candle CUDA without `oar-ocr-vl`'s `cuda` feature (generic kernels); or a
 per-stage hybrid. S4 waits for this decision.
+
+**2026-12-10 — D-12 (user):** accept CPU fallback for NVIDIA GPUs below compute capability 8.0.
+SPEC §3 and T2.5 updated.
