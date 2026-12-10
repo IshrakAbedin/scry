@@ -45,9 +45,22 @@ fn postprocess(task: &str, raw: &str) -> String {
 #[test]
 #[ignore = "model test: needs both models and SCRY_MODEL_TESTS=1"]
 fn layout_page_matches_the_reference_pipeline() {
-    if !model_tests_enabled() {
-        return;
+    if model_tests_enabled() {
+        check_layout_page(1);
     }
+}
+
+/// T7.3: batched recognition (one prefill and joint greedy decoding for several crops, with
+/// left padding) must meet the same criterion as one crop at a time.
+#[test]
+#[ignore = "model test: needs both models and SCRY_MODEL_TESTS=1"]
+fn batched_recognition_matches_the_reference_pipeline() {
+    if model_tests_enabled() {
+        check_layout_page(4);
+    }
+}
+
+fn check_layout_page(batch_size: usize) {
     let reference: Value = serde_json::from_str(
         &std::fs::read_to_string(fixture("layout-page.pipeline.reference.json")).unwrap(),
     )
@@ -63,7 +76,16 @@ fn layout_page_matches_the_reference_pipeline() {
     )
     .unwrap();
     let recognizer = OarRecognizer::load(&models_dir(), Device::Cpu).unwrap();
-    let pipeline = Pipeline::new(&layout, &recognizer, PipelineOptions::default());
+    eprintln!(
+        "[batch {batch_size}] models loaded: {:.1}s",
+        start.elapsed().as_secs_f64()
+    );
+    let start = Instant::now();
+    let options = PipelineOptions {
+        batch_size,
+        ..PipelineOptions::default()
+    };
+    let pipeline = Pipeline::new(&layout, &recognizer, options);
     let input = InputFile {
         path: fixture("layout-page.png"),
         kind: InputKind::Image,
@@ -72,7 +94,10 @@ fn layout_page_matches_the_reference_pipeline() {
     let document = pipeline
         .process_file(0, &input, &tx)
         .expect("pipeline runs");
-    eprintln!("pipeline: {:.1}s", start.elapsed().as_secs_f64());
+    eprintln!(
+        "[batch {batch_size}] page: {:.1}s",
+        start.elapsed().as_secs_f64()
+    );
 
     let regions = &document.pages[0].regions;
     let ours: Vec<&str> = regions.iter().map(|r| r.class.label()).collect();

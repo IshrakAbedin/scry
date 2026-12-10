@@ -60,6 +60,15 @@ pub fn content_for(task: Option<Task>, output: String) -> Content {
 /// Recognises the content of one region crop. Output is deterministic (greedy decoding).
 pub trait Recognizer: Send + Sync {
     fn recognize(&self, crop: &RgbImage, task: Task) -> Result<String, Error>;
+
+    /// Recognise several crops in one call, returning one output per crop in order. The
+    /// default calls `recognize` for each; backends that batch override it (D-41).
+    fn recognize_batch(&self, items: &[(RgbImage, Task)]) -> Result<Vec<String>, Error> {
+        items
+            .iter()
+            .map(|(crop, task)| self.recognize(crop, *task))
+            .collect()
+    }
 }
 
 type Answer = Box<dyn Fn(&RgbImage, Task) -> String + Send + Sync>;
@@ -68,6 +77,7 @@ type Answer = Box<dyn Fn(&RgbImage, Task) -> String + Send + Sync>;
 pub struct FakeRecognizer {
     answer: Result<Answer, String>,
     calls: Mutex<Vec<((u32, u32), Task)>>,
+    batches: Mutex<Vec<usize>>,
 }
 
 impl std::fmt::Debug for FakeRecognizer {
@@ -83,6 +93,7 @@ impl FakeRecognizer {
         Self {
             answer: Ok(Box::new(answer)),
             calls: Mutex::new(Vec::new()),
+            batches: Mutex::new(Vec::new()),
         }
     }
 
@@ -91,7 +102,16 @@ impl FakeRecognizer {
         Self {
             answer: Err(message.into()),
             calls: Mutex::new(Vec::new()),
+            batches: Mutex::new(Vec::new()),
         }
+    }
+
+    /// The size of every batch, in order (`recognize` counts as a batch of 1).
+    pub fn batches(&self) -> Vec<usize> {
+        self.batches
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// `((width, height), task)` of every call, in order.
@@ -103,8 +123,15 @@ impl FakeRecognizer {
     }
 }
 
-impl Recognizer for FakeRecognizer {
-    fn recognize(&self, crop: &RgbImage, task: Task) -> Result<String, Error> {
+impl FakeRecognizer {
+    fn record_batch(&self, size: usize) {
+        self.batches
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(size);
+    }
+
+    fn answer_one(&self, crop: &RgbImage, task: Task) -> Result<String, Error> {
         self.calls
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -116,5 +143,20 @@ impl Recognizer for FakeRecognizer {
                 message: message.clone(),
             }),
         }
+    }
+}
+
+impl Recognizer for FakeRecognizer {
+    fn recognize(&self, crop: &RgbImage, task: Task) -> Result<String, Error> {
+        self.record_batch(1);
+        self.answer_one(crop, task)
+    }
+
+    fn recognize_batch(&self, items: &[(RgbImage, Task)]) -> Result<Vec<String>, Error> {
+        self.record_batch(items.len());
+        items
+            .iter()
+            .map(|(crop, task)| self.answer_one(crop, *task))
+            .collect()
     }
 }

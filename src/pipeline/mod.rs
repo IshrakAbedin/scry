@@ -17,7 +17,7 @@ use crate::ingest::pdf::PdfFile;
 use crate::ingest::pdfium;
 use crate::ingest::text_layer::{OcrMode, PageSource, choose};
 use crate::layout::{DEFAULT_LAYOUT_THRESHOLD, LayoutDetector, to_layout_regions};
-use crate::recognize::{Recognizer, content_for, task_for};
+use crate::recognize::{Recognizer, Task, content_for, task_for};
 
 /// What the run options say about processing a file.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +26,8 @@ pub struct PipelineOptions {
     pub ocr: OcrMode,
     pub dpi: u32,
     pub pages: Option<PageRanges>,
+    /// Crops per recognizer call (D-41). 1 recognises one region at a time.
+    pub batch_size: usize,
 }
 
 impl Default for PipelineOptions {
@@ -35,6 +37,7 @@ impl Default for PipelineOptions {
             ocr: OcrMode::Auto,
             dpi: 200,
             pages: None,
+            batch_size: 1,
         }
     }
 }
@@ -238,27 +241,45 @@ impl<'a> Pipeline<'a> {
         )
         .unwrap_or(u32::MAX);
         let contents = step(sink, file, number, Step::Recognize, || {
+            // Recognise in reading order, `batch_size` crops per call; regions without a
+            // task (figures) get no model call.
+            let jobs: Vec<(usize, Task)> = regions
+                .iter()
+                .enumerate()
+                .filter_map(|(i, r)| task_for(r.class).map(|task| (i, task)))
+                .collect();
+            let mut outputs: Vec<String> = vec![String::new(); regions.len()];
             let mut done = 0;
+            for chunk in jobs.chunks(self.options.batch_size.max(1)) {
+                let items: Vec<(RgbImage, Task)> = chunk
+                    .iter()
+                    .map(|&(i, task)| (crop(image, &regions[i].bbox), task))
+                    .collect();
+                let texts = self.recognizer.recognize_batch(&items)?;
+                if texts.len() != items.len() {
+                    return Err(Error::Inference {
+                        stage: "recognize",
+                        message: format!(
+                            "expected {} outputs from the recognizer, got {}",
+                            items.len(),
+                            texts.len()
+                        ),
+                    });
+                }
+                for (&(i, _), text) in chunk.iter().zip(texts) {
+                    outputs[i] = text;
+                    done += 1;
+                    sink.emit(ProgressEvent::RegionRecognized {
+                        file,
+                        page: number,
+                        done,
+                        total,
+                    });
+                }
+            }
             let mut contents = Vec::with_capacity(regions.len());
-            for region in &regions {
-                let task = task_for(region.class);
-                let output = match task {
-                    Some(task) => {
-                        let text = self
-                            .recognizer
-                            .recognize(&crop(image, &region.bbox), task)?;
-                        done += 1;
-                        sink.emit(ProgressEvent::RegionRecognized {
-                            file,
-                            page: number,
-                            done,
-                            total,
-                        });
-                        text
-                    }
-                    None => String::new(),
-                };
-                let mut content = content_for(task, output);
+            for (region, output) in regions.iter().zip(outputs) {
+                let mut content = content_for(task_for(region.class), output);
                 if let (Content::Figure { path }, Some(target)) = (&mut content, figures) {
                     *path = Some(save_figure(
                         image,

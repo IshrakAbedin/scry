@@ -94,7 +94,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T7.1 | Real accelerator probes (Candle CUDA/Metal) feeding into T2.5; gated GPU tests | S4, T2.5 | todo |
 | T7.2 | Verify on real hardware the S4 checks (D-13): same binary runs on CPU without CUDA libraries and on a pre-Ampere GPU; relocatable with bundled libs. If not: runtime loading, then /DELAYLOAD, then two packages | T7.1 | todo |
-| T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | todo |
+| T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | done |
 | T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | todo |
 
 ## M8 — Release
@@ -480,3 +480,11 @@ interactive terminal, which the agent's piped shell cannot show.
 
 Next: M7 (GPU + performance), starting with T7.1. It needs a compute-capability ≥ 8.0
 GPU for the real probes (D-12), and this machine has a GTX 1060.
+
+**2026-12-10 — T7.3 done (D-41).** Red: `E0560 PipelineOptions has no field batch_size`,
+`E0599 FakeRecognizer::batches`; then the per-device default test (`left: 8`, before it was
+lowered to 4). Green:
+- the fake pipeline test: batches [2, 2, 1], the same output as unbatched, and progress
+  1/5…5/5;
+- the model parity test now runs at batch 1 and batch 4. Both have edit distance 0.0000 in
+  every region. Times: 73.0 s and 76.1 s, so the CPU default is 1.

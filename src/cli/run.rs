@@ -89,6 +89,19 @@ impl Recognizer for Lazy<OarRecognizer> {
     fn recognize(&self, crop: &RgbImage, task: Task) -> Result<String, Error> {
         self.get()?.recognize(crop, task)
     }
+
+    fn recognize_batch(&self, items: &[(RgbImage, Task)]) -> Result<Vec<String>, Error> {
+        self.get()?.recognize_batch(items)
+    }
+}
+
+/// Crops per recognizer call on `device` (D-41). The CPU gains nothing from batching
+/// (measured in T7.3); the GPU value is unmeasured until T7.4.
+pub fn recognition_batch_size(device: Device) -> usize {
+    match device {
+        Device::Cpu => 1,
+        Device::Cuda { .. } | Device::Metal => 4,
+    }
 }
 
 /// Process every input. `Err` is a run-level failure before any file was processed (usage,
@@ -143,6 +156,7 @@ where
             ocr: args.ocr.into(),
             dpi: args.dpi,
             pages: args.pages.clone(),
+            batch_size: recognition_batch_size(plan.recognize),
         },
     );
 

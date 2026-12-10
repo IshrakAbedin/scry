@@ -92,4 +92,26 @@ impl Recognizer for OarRecognizer {
             .ok_or_else(|| inference("the model returned no result"))?
             .map_err(inference)
     }
+
+    /// One batched generation: a single prefill over left-padded prompts, then greedy
+    /// decoding of all crops together (`PaddleOcrVl::generate`).
+    fn recognize_batch(&self, items: &[(RgbImage, Task)]) -> Result<Vec<String>, Error> {
+        if items.is_empty() {
+            return Ok(Vec::new());
+        }
+        let model = self
+            .model
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (crops, tasks): (Vec<RgbImage>, Vec<PaddleOcrVlTask>) = items
+            .iter()
+            .map(|(crop, task)| (crop.clone(), backend_task(*task)))
+            .unzip();
+        model
+            .generate(&crops, &tasks, self.max_new_tokens)
+            .map_err(inference)?
+            .into_iter()
+            .map(|r| r.map_err(inference))
+            .collect()
+    }
 }

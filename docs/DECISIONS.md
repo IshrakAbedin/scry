@@ -735,3 +735,24 @@ Rich output uses the same layout with these differences:
 Because `✗` covers both missing and damaged files, rich doctor adds "(missing)", and rich
 `models` shows `size · status`. Run-time warnings and boxes are not used here: the doctor
 report is a checklist, not an error.
+
+## D-41 — Batched recognition (2026-12-10)
+
+**Context:** T7.3. `PaddleOcrVl::generate` batches natively: the vision encoder runs on all
+crops, then one prefill over left-padded prompts with a padding mask, then joint greedy
+decoding until every sequence ends.
+**Decision:**
+- `Recognizer::recognize_batch(&[(RgbImage, Task)])` has a default that loops over
+  `recognize`. `OarRecognizer` and `Lazy` override it.
+- The pipeline recognises in reading order, `PipelineOptions::batch_size` crops per call,
+  and emits one `RegionRecognized` per crop.
+- The default batch size depends on the device (`cli::run::recognition_batch_size`):
+  **1 on the CPU, 4 on CUDA/Metal**. There is no CLI flag; the SPEC CLI is unchanged.
+
+**Measured** (CPU, release, `layout-page.png`, 7 regions, 6 recognised):
+- Output: batch 4 gives exactly the same output as batch 1 and the reference (edit
+  distance 0.0000 in every region).
+- Time: batch 1 took 73.0 s, batch 4 took 76.1 s. There is no gain on CPU, because a batch
+  runs until its longest crop (the table) is done and Candle's CPU matmuls already use all
+  cores.
+- The GPU value (4) is a conservative guess. T7.4 measures it on GPU hardware.

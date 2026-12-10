@@ -329,3 +329,66 @@ fn backend_failures_and_bad_files_are_errors_for_that_file() {
         .unwrap_err();
     assert!(err.to_string().contains("selects no pages"), "{err}");
 }
+
+/// Five text regions on the 120x80 marker image, with an image region in the middle.
+fn five_text_layout() -> FakeLayoutDetector {
+    FakeLayoutDetector::new(vec![
+        raw("text", 0.9, [0.0, 0.0, 10.0, 10.0]),
+        raw("text", 0.9, [0.0, 12.0, 20.0, 22.0]),
+        raw("image", 0.9, [0.0, 24.0, 30.0, 34.0]),
+        raw("text", 0.9, [0.0, 36.0, 40.0, 46.0]),
+        raw("text", 0.9, [0.0, 48.0, 50.0, 58.0]),
+        raw("text", 0.9, [0.0, 60.0, 60.0, 70.0]),
+    ])
+}
+
+fn texts(doc: &scry::document::Document) -> Vec<String> {
+    doc.pages[0]
+        .regions
+        .iter()
+        .map(|r| match &r.content {
+            Content::Text { text } => text.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn batched_recognition_keeps_order_and_reports_each_region() {
+    let layout = five_text_layout();
+    let one_by_one = echo_recognizer();
+    let unbatched = Pipeline::new(&layout, &one_by_one, options())
+        .process_file(0, &image("marker.png"), &mpsc::channel().0)
+        .unwrap();
+
+    let batched_recognizer = echo_recognizer();
+    let opts = PipelineOptions {
+        batch_size: 2,
+        ..options()
+    };
+    let (tx, rx) = mpsc::channel();
+    let batched = Pipeline::new(&layout, &batched_recognizer, opts)
+        .process_file(0, &image("marker.png"), &tx)
+        .unwrap();
+    drop(tx);
+
+    assert_eq!(texts(&batched), texts(&unbatched));
+    assert_eq!(
+        batched_recognizer.batches(),
+        [2, 2, 1],
+        "5 crops in batches of 2"
+    );
+    assert_eq!(
+        one_by_one.batches(),
+        [1, 1, 1, 1, 1],
+        "the default is one crop per call"
+    );
+    let progress: Vec<(u32, u32)> = rx
+        .iter()
+        .filter_map(|e| match e {
+            ProgressEvent::RegionRecognized { done, total, .. } => Some((done, total)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(progress, [(1, 5), (2, 5), (3, 5), (4, 5), (5, 5)]);
+}

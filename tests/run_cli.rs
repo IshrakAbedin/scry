@@ -142,3 +142,13 @@ fn quiet_failure_output_still_reports_errors() {
         .code(1)
         .stderr(predicate::str::contains("not a supported input"));
 }
+
+#[test]
+fn recognition_batches_only_on_gpus() {
+    use scry::cli::run::recognition_batch_size;
+    use scry::device::Device;
+    // Measured in T7.3: batching gives no gain on the CPU (D-41).
+    assert_eq!(recognition_batch_size(Device::Cpu), 1);
+    assert_eq!(recognition_batch_size(Device::Cuda { ordinal: 0 }), 4);
+    assert_eq!(recognition_batch_size(Device::Metal), 4);
+}
