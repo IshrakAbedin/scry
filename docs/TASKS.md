@@ -75,7 +75,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | done |
 | T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | done |
 | T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | done |
-| T5.7 | Gated end-to-end parity test against the Python reference pipeline (edit distance ≤ 0.02) | T4.4, T5.2, T5.4 | todo |
+| T5.7 | Gated end-to-end parity test against the Python reference pipeline (edit distance ≤ 0.02) | T4.4, T5.2, T5.4 | done |
 
 ## M6 — Terminal UI
 
@@ -401,3 +401,17 @@ exit codes.
 Manual check: the release binary on `layout-page.png` with the real models gives correct
 Markdown (heading, 3 paragraphs, a pipe table, the page number left out) in about 99 s on
 CPU.
+
+**2026-12-10 — T5.7 done (D-33); M5 complete.** Red: 4 new pytest cases failed (no
+`tools/reference_pipeline.py`). Green: task table, whole-pixel crops, and dedupe rules
+(21 pytest pass). The reference was generated in 4 min 44 s on CPU. Gated Rust test: 7/7
+regions with the same labels and order, edit distance 0.0 per region and for the page. The
+mutation check fails it at 0.0278. `SCRY_MODEL_TESTS=1 scripts/check.sh` passes.
+**M5 exit criteria met:**
+- `scry file.pdf` produces correct Markdown and JSON (run_cli tests, plus the release binary
+  on the layout page).
+- Snapshot tests cover md, json and txt; gated parity holds for layout, recognition and
+  end to end.
+- The JSON schema is documented (`docs/output-schema.md`).
+
+Next: M6 (terminal UI), starting with T6.1.

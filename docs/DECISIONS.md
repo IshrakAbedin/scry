@@ -566,3 +566,29 @@ Run-level errors (usage, GPU, output directory) return `Err`, and `main` prints
 `scry: <error>` plus the hint and exits with the error's code. Until the M6 renderers exist,
 `main`'s `StderrReport` sink prints per-file failures (always) and notes (unless `-q`) to
 stderr. stdout carries only document output.
+
+## D-33 — End-to-end reference pipeline (2026-12-10)
+
+**Context:** T5.7 (SPEC §6: edit distance ≤ 0.02 against the reference Python pipeline).
+**Decision:** The official PaddleX/PaddlePaddle pipeline needs Paddle-format weights. AGENTS.md
+§7 does not allow me to download those, and the user's one-time download permission covered
+the safetensors models only. So `tools/reference_pipeline.py` is the reference: the
+**official models through transformers** (the same S2/S3 reference scripts) plus glue that
+does what scry does:
+- PP-DocLayoutV4 at 0.3;
+- near-duplicate removal (a box is dropped when a more confident box has IoU ≥ 0.95 with it),
+  standing in for PaddleX filtering;
+- the D-26 class-to-task table;
+- whole-pixel crops (D-28);
+- greedy PaddleOCR-VL-1.8 with 4096 new tokens.
+
+It writes raw texts, and the Rust test applies the model's task post-processing to them.
+This verifies the whole Rust chain (layout, filtering, crops, tasks, recognition,
+assembly) against an independent implementation. It does **not** verify that scry matches
+PaddleX's own pipeline glue (crop padding, block merging). Revisit if Paddle-format
+reference output becomes available.
+**Verified:** `tests/pipeline_parity.rs` on `layout-page.png` gives the same 7 regions in
+the same order and edit distance 0.0 for every region and for the whole page (CPU, release,
+76 s). A one-character change to the reference makes it fail (0.0278). The
+`reference_recognize.py` refactor (`load`/`recognize`) still reproduces the S3 reference
+token for token.

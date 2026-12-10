@@ -33,15 +33,20 @@ def strip_eos(ids: list[int], eos_id: int) -> list[int]:
     return ids[:-1] if ids[-1:] == [eos_id] else ids
 
 
-def run(image_path: Path, task: str, model_dir: Path, max_new_tokens: int) -> dict:
+def load(model_dir: Path):
+    """Load the model and processor once (float32, CPU, eval mode)."""
     import torch
-    from PIL import Image
     from transformers import AutoModelForImageTextToText, AutoProcessor
 
     torch.manual_seed(0)
     model = AutoModelForImageTextToText.from_pretrained(model_dir, dtype=torch.float32).eval()
-    processor = AutoProcessor.from_pretrained(model_dir)
-    image = Image.open(image_path).convert("RGB")
+    return model, AutoProcessor.from_pretrained(model_dir)
+
+
+def recognize(model, processor, image, task: str, max_new_tokens: int) -> tuple[list[int], str]:
+    """Greedy-decode one PIL image with the task prompt; returns (token ids, raw text)."""
+    import torch
+
     messages = [
         {
             "role": "user",
@@ -71,12 +76,21 @@ def run(image_path: Path, task: str, model_dir: Path, max_new_tokens: int) -> di
     ids = strip_eos(
         outputs[0, inputs["input_ids"].shape[-1] :].tolist(), processor.tokenizer.eos_token_id
     )
+    return ids, processor.decode(ids, skip_special_tokens=True)
+
+
+def run(image_path: Path, task: str, model_dir: Path, max_new_tokens: int) -> dict:
+    from PIL import Image
+
+    model, processor = load(model_dir)
+    image = Image.open(image_path).convert("RGB")
+    ids, text = recognize(model, processor, image, task, max_new_tokens)
     return {
         "model": model_dir.name,
         "task": task,
         "image": image_path.name,
         "tokens": ids,
-        "text": processor.decode(ids, skip_special_tokens=True),
+        "text": text,
     }
 
 

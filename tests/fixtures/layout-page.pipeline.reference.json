@@ -1,0 +1,104 @@
+{
+  "layout_model": "pp-doclayoutv4",
+  "recognizer_model": "paddleocr-vl-1.8",
+  "image": {
+    "file": "layout-page.png",
+    "width": 850,
+    "height": 1100
+  },
+  "threshold": 0.3,
+  "dedupe_iou": 0.95,
+  "regions": [
+    {
+      "order": 1,
+      "label": "paragraph_title",
+      "score": 0.8296,
+      "bbox": [
+        76.65,
+        73.9,
+        674.21,
+        110.66
+      ],
+      "task": "ocr",
+      "text": "Quarterly Report on Document Parsing"
+    },
+    {
+      "order": 3,
+      "label": "text",
+      "score": 0.9944,
+      "bbox": [
+        74.17,
+        150.38,
+        686.67,
+        292.87
+      ],
+      "task": "ocr",
+      "text": "The quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a."
+    },
+    {
+      "order": 4,
+      "label": "text",
+      "score": 0.9875,
+      "bbox": [
+        74.4,
+        315.57,
+        688.02,
+        459.67
+      ],
+      "task": "ocr",
+      "text": "Lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every."
+    },
+    {
+      "order": 5,
+      "label": "paragraph_title",
+      "score": 0.8848,
+      "bbox": [
+        78.87,
+        484.91,
+        288.4,
+        509.32
+      ],
+      "task": "ocr",
+      "text": "1. Results by quarter"
+    },
+    {
+      "order": 6,
+      "label": "table",
+      "score": 0.9886,
+      "bbox": [
+        78.06,
+        525.5,
+        761.61,
+        709.74
+      ],
+      "task": "table",
+      "text": "<fcel>Quarter<fcel>Pages<fcel>Accuracy<fcel>Seconds<nl><fcel>Q1<fcel>1350<fcel>96.5%<fcel>2.9<nl><fcel>Q2<fcel>1500<fcel>97.0%<fcel>2.6<nl><fcel>Q3<fcel>1650<fcel>97.5%<fcel>2.3<nl><fcel>Q4<fcel>1800<fcel>98.0%<fcel>2.0<nl>"
+    },
+    {
+      "order": 7,
+      "label": "text",
+      "score": 0.9896,
+      "bbox": [
+        74.71,
+        748.22,
+        686.91,
+        866.87
+      ],
+      "task": "ocr",
+      "text": "Fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into structured text in reading order the quick brown fox jumps over a lazy dog while scry reads every page of the document and turns layout regions into."
+    },
+    {
+      "order": 8,
+      "label": "number",
+      "score": 0.9735,
+      "bbox": [
+        417.11,
+        1041.9,
+        429.31,
+        1057.94
+      ],
+      "task": "ocr",
+      "text": "1"
+    }
+  ]
+}
