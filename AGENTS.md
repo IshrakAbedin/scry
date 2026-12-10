@@ -1,8 +1,8 @@
 # AGENTS.md — scry
 
 `scry` is a local, offline document OCR command-line tool written in Rust. It runs the
-**PaddleOCR-VL-1.6** pipeline (PP-DocLayoutV3 layout detection, then the PaddleOCR-VL 0.9B
-recognizer) on images and PDFs. It uses the GPU automatically when one is available and
+**PaddleOCR-VL-1.8** pipeline (PP-DocLayoutV4 layout detection, then the PaddleOCR-VL 0.9B
+recognizer), entirely in native Rust (Candle) on images and PDFs. It uses the GPU automatically when one is available and
 falls back to the CPU otherwise. Its terminal output is polished and informative, in the
 style of the Claude Code CLI.
 
@@ -42,9 +42,8 @@ Read these before doing anything else:
 - Accepted exceptions, which are tool-managed caches and not edited by you:
   - Cargo's registry/download cache (`~/.cargo/registry`, `~/.cargo/git`)
   - The rustup toolchain the user already has installed
-- Build-time native downloads (ONNX Runtime, and PDFium if spike S1 chooses that route)
-  must be cached **inside the repo**. `.cargo/config.toml` sets `ORT_CACHE_DIR` to
-  `.cache/ort/`, and our own `build.rs` code uses `.cache/native/`. Both are git-ignored.
+- Build-time native downloads (PDFium, D-8) must be cached **inside the repo**: our own
+  `build.rs` uses `.cache/native/` (set through `.cargo/config.toml`). It is git-ignored.
 - Python tooling must stay inside the repo. See §6 for the containment settings, which must
   be verified (task T0.4).
 - Run every command from the **repository root** unless a task says otherwise.
@@ -131,7 +130,7 @@ Commit rules:
 ## 6. Python helper tooling (uv, fully contained)
 
 A separate uv project, `tools/`, sits alongside the Rust crate. Use it for anything where
-Python helps: exporting the layout model to ONNX, generating test fixtures, comparing
+Python helps: generating test fixtures, comparing
 outputs against the reference Python pipeline, one-off analysis, and benchmark plotting.
 It is independent of the Rust build, and **the shipped binary never depends on Python.**
 
@@ -155,8 +154,7 @@ It is independent of the Rust build, and **the shipped binary never depends on P
   `hf download`, browser instructions you carry out yourself).
 - Allowed automatic fetches:
   - Package managers fetching crates and Python packages.
-  - **Native runtime libraries fetched by the build**, either by `ort`'s own build script
-    (`download-binaries`) or by our `build.rs`. Each must use a pinned version, verify a
+  - **Native runtime libraries fetched by the build** through our `build.rs`. Each must use a pinned version, verify a
     sha256, and write into `.cache/` inside the repo. See §8a.
 - When a task needs such a file, stop and tell the user:
   1. what file is needed and why,
@@ -175,24 +173,19 @@ It is independent of the Rust build, and **the shipped binary never depends on P
 
 `scry` must build and run on **Windows x86_64, Linux x86_64 and aarch64, and macOS arm64**.
 
-- **ONNX Runtime is never a manual install.** It must be one of:
-  1. **statically linked.** This is the preferred option, and `ort`'s default
-     `download-binaries` gives static pyke builds for CPU; or
-  2. **dynamically linked, with the libraries bundled.** The build fetches the shared
-     libraries, `copy-dylibs` places them next to the binary in `target/`, and the release
-     packaging (T8.1) ships them in the same folder as the executable. The usual case is
-     the CUDA/TensorRT provider libraries.
-
-  Never rely on a system-wide ONNX Runtime, and never require the user to set
-  `ORT_DYLIB_PATH`. With newer Rust build-dir layouts, tests may not see copied dylibs;
-  in that case use `ort`'s dylib-preload utilities in test setup rather than env hacks.
-- Enable execution providers **per target** so that every platform links. Use command-line
+- **Models run in native Rust** (Candle, through `oar-ocr-vl`; D-9). Do not add ONNX
+  Runtime or any other inference runtime without the user's approval.
+- **Native libraries are never a manual install.** Prefer static linking. Otherwise use a
+  pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`)
+  and bundled next to the binary, as for **PDFium** (D-8). Never rely on a system-wide
+  install or require the user to set library-path env vars. With newer Cargo build-dir
+  layouts, test executables do not sit next to the copied libraries; resolve them by
+  explicit path (see `ingest::pdfium::bind`), not with env hacks.
+- Enable accelerator features **per target** so that every platform links. Use command-line
   adds only, for example:
-  `cargo add ort --target 'cfg(any(windows, target_os = "linux"))' --features cuda`, or
-  `cargo add ort --target 'cfg(target_os = "macos")' --features coreml`.
-  Spike S2 settles the exact feature matrix and records it in DECISIONS.md.
-- Apply the same rule to **PDFium**: static linking if feasible, otherwise a pinned prebuilt
-  library fetched by `build.rs` (with a sha256 check) and bundled next to the binary.
+  `cargo add oar-ocr-vl --target 'cfg(any(windows, target_os = "linux"))' --features cuda`,
+  or `cargo add oar-ocr-vl --target 'cfg(target_os = "macos")' --features metal`.
+  Spike S4 settles the exact feature matrix and records it in DECISIONS.md.
 - **Not bundled:** the NVIDIA driver and the CUDA/cuDNN runtime. They are large and licensed
   separately. When they are missing, `--device auto` quietly uses the CPU, and `scry doctor`
   explains what to install for GPU support.
@@ -215,7 +208,7 @@ src/
   ui/              rendering of progress events (TTY rich mode, plain mode, JSON-lines mode)
   device/          GPU/CPU detection and selection (auto | gpu | cpu)
   ingest/          inputs: image decoding, PDF via PDFium, text-layer detection, page ranges
-  layout/          PP-DocLayoutV3 via ONNX Runtime: preprocess, infer, postprocess, reading order
+  layout/          PP-DocLayoutV4 behind the `LayoutDetector` trait (backend: oar-ocr-vl / candle)
   recognize/       PaddleOCR-VL behind the `Recognizer` trait (backend: oar-ocr-vl / candle)
   pipeline/        orchestration: page -> layout -> crops -> recognize -> assemble
   output/          Markdown, JSON, and plain-text writers

@@ -7,12 +7,11 @@ Expected layout (exact files and checksums go in `manifest.toml` once spikes S2/
 
 ```
 models/
-  paddleocr-vl-1.6/          # HF: PaddlePaddle/PaddleOCR-VL-1.6 (all repo files, ~1.93 GB)
-  pp-doclayoutv3-src/        # HF: PaddlePaddle/PP-DocLayoutV3_safetensors (all repo files, ~133 MB; input to ONNX export)
-  pp-doclayoutv3.onnx        # generated: scripts/uv.sh run python tools/export_layout_onnx.py
+  paddleocr-vl-1.8/          # HF: PaddlePaddle/PaddleOCR-VL-1.8 (all repo files, ~1.93 GB)
+  pp-doclayoutv4/            # HF: PaddlePaddle/PP-DocLayoutV4_safetensors (all repo files, ~138 MB)
 ```
 
 Run `scry models where` (once implemented) to get exact download instructions.
 
-Native libraries (ONNX Runtime, PDFium) are **not** downloaded by hand: the build fetches
+Native libraries (PDFium) are **not** downloaded by hand: the build fetches
 and bundles them automatically (see AGENTS.md §8a).

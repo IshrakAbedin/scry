@@ -1,12 +1,12 @@
 # scry — Specification
 
-Status: **draft v0.1**. Changes need the user's approval and an entry in `DECISIONS.md`.
+Status: **draft v0.2** (v0.2: native Rust models, PaddleOCR-VL-1.8 + PP-DocLayoutV4; D-9). Changes need the user's approval and an entry in `DECISIONS.md`.
 
 ## 1. Goal
 
 `scry` is a single command-line tool that turns images and PDFs into structured text
-(Markdown, JSON, plain text) **fully offline**, using the PaddleOCR-VL-1.6 document-parsing
-pipeline. It picks the GPU automatically when available, falls back to the CPU, and shows a
+(Markdown, JSON, plain text) **fully offline**, using the PaddleOCR-VL-1.8 document-parsing
+pipeline (PP-DocLayoutV4 layout + PaddleOCR-VL-1.8 recognizer). It picks the GPU automatically when available, falls back to the CPU, and shows a
 clear, attractive terminal UI while it works.
 
 ### Non-goals (v1)
@@ -24,9 +24,9 @@ input file(s)
   └─ ingest ──► pages (RGB images, plus an optional native text layer)
         └─ for each page:
              ├─ text layer present & --ocr=auto → emit native text (skip models)
-             └─ layout (PP-DocLayoutV3, ONNX Runtime)
+             └─ layout (PP-DocLayoutV4, Candle)
                   → regions {class, bbox/polygon, score, reading_order}
-                  └─ recognize (PaddleOCR-VL-1.6 0.9B) per region,
+                  └─ recognize (PaddleOCR-VL-1.8 0.9B, Candle) per region,
                      with a task prompt by class: text | table | formula | chart
                   └─ assemble → Page { regions with content }
   └─ output writers (md | json | txt) ──► files / stdout
@@ -47,20 +47,22 @@ input file(s)
 
 ### 2.2 Layout
 
-- Model: PP-DocLayoutV3 exported to ONNX (`tools/export_layout_onnx.py`), 800×800 input,
-  25 classes, with model-supplied reading order.
-- Runtime: the `ort` crate. ONNX Runtime is either statically linked or bundled
-  automatically by the build (§8); it is never a user install. Execution providers are
-  tried in the order the device selection gives (§3).
+- Model: PP-DocLayoutV4 (safetensors, `PaddlePaddle/PP-DocLayoutV4_safetensors`), with
+  model-supplied reading order. V4 can also predict page deformation, which can be used to
+  rectify crops of photographed or skewed pages.
+- Runtime: native Rust through `oar-ocr-vl` (`PpDocLayoutV4`, Candle), on the same device
+  as the recognizer (§3). No ONNX Runtime and no ONNX export step (D-9).
+- It sits behind `trait LayoutDetector`, so another backend can be swapped in later.
 - Postprocessing: score threshold (`--layout-threshold`, default taken from the reference
   config), NMS where needed, mapping boxes back to page coordinates, then reading order.
 - **Reference parity:** for the fixture pages, the boxes must match the Python reference
-  (`tools/reference_layout.py`) within a tolerance of IoU ≥ 0.95 per matched box, with the
+  (`tools/reference_layout.py`, which runs the official Python model) within a tolerance of IoU ≥ 0.95 per matched box, with the
   same class.
 
 ### 2.3 Recognition
 
-- Model: PaddleOCR-VL-1.6 (0.9B, NaViT encoder + ERNIE-4.5-0.3B decoder), safetensors.
+- Model: PaddleOCR-VL-1.8 (0.9B, NaViT encoder + ERNIE-4.5-0.3B decoder), safetensors.
+  1.8 keeps the 1.5/1.6 architecture with new weights.
 - Backend (first choice): the `oar-ocr-vl` crate (Candle). It sits behind
   `trait Recognizer`, so a llama.cpp/GGUF backend can be added later without touching the
   pipeline.
@@ -68,8 +70,8 @@ input file(s)
   Image/figure regions are not recognized by default. They are emitted as figure
   placeholders with bounding boxes, and can optionally be saved as crops (`--save-figures`).
 - Decoding is greedy (temperature 0) so output is deterministic.
-- Spike S3 must confirm that 1.6 weights load in the chosen backend. The 1.6 architecture is
-  identical to 1.5.
+- Spike S3 must confirm that 1.8 weights load in the chosen backend and match the Python
+  reference.
 
 ### 2.4 Output
 
@@ -89,19 +91,23 @@ input file(s)
   default; the flag overrides the env var.
 - "GPU" means the best accelerator available on the platform:
 
-  | Platform | Layout (ORT EP) | Recognizer (Candle) |
-  |---|---|---|
-  | Linux x86_64/aarch64 | CUDA | CUDA |
-  | Windows x86_64 | CUDA (DirectML as a candidate, evaluated in S2) | CUDA |
-  | macOS arm64 | CoreML | Metal |
+  | Platform | Layout + recognizer (Candle) |
+  |---|---|
+  | Linux x86_64/aarch64 | CUDA |
+  | Windows x86_64 | CUDA |
+  | macOS arm64 | Metal |
 
-- `auto`: probe the platform's accelerators (driver/runtime present, EP and Candle device
-  initialize). If they work, use them; otherwise use the CPU and note it once in the UI.
+  Both stages run on Candle, so there is one device per run. Non-NVIDIA GPUs on Windows and
+  Linux (AMD, Intel) use the CPU. That was already true for the recognizer in v0.1; only the
+  layout stage loses the DirectML candidate (D-9).
+
+- `auto`: probe the platform's accelerators (driver/runtime present, Candle device
+  initializes). If they work, use them; otherwise use the CPU and note it once in the UI.
 - `gpu`: if the GPU is not usable, **fail** with an actionable message. Do not fall back
   silently.
 - `cpu`: never touch the GPU.
-- Layout and recognition may end up on different devices; for example, ORT CUDA works but
-  Candle CUDA does not. The UI and the JSON metadata report each stage's device separately.
+- The UI and the JSON metadata report the device of each stage (layout and recognition)
+  separately, so per-stage placement can be added later without a schema change.
 - Selection logic is a pure function of (requested device, probe results). It is fully
   unit-tested with fake probes.
 - Build: one release package per platform. On Linux and Windows, it is built with CUDA
@@ -144,9 +150,9 @@ Inspired by the Claude Code CLI: calm and informative, never noisy.
 - Respect `NO_COLOR` and `--no-color`. Degrade gracefully on narrow terminals (under 60
   columns: drop the tree and keep the status lines).
 - Errors are shown in a short boxed message with a one-line hint, for example: "Layout model
-  not found at models/pp-doclayoutv3.onnx. Run `scry models where` for download
+  not found at models/pp-doclayoutv4/. Run `scry models where` for download
   instructions."
-- `scry doctor` prints a checklist: CUDA driver, ORT library and its EPs, Candle CUDA,
+- `scry doctor` prints a checklist: CUDA driver, Candle CUDA/Metal,
   PDFium, and each model file (present, sha256 OK).
 - The UI is driven **only** by `ProgressEvent`s from the core library. Every renderer is
   snapshot-tested with `insta` against scripted event sequences.
@@ -168,25 +174,21 @@ Candidate crates, decided during M6: `indicatif`, `console`, `comfy-table`, and 
 
 | Artefact | Expected path | Notes |
 |---|---|---|
-| PaddleOCR-VL-1.6 weights (safetensors + tokenizer + config) | `models/paddleocr-vl-1.6/` | HF `PaddlePaddle/PaddleOCR-VL-1.6` |
-| PP-DocLayoutV3 source weights | `models/pp-doclayoutv3-src/` | HF `PaddlePaddle/PP-DocLayoutV3_safetensors`; input for the ONNX export |
-| PP-DocLayoutV3 ONNX (generated) | `models/pp-doclayoutv3.onnx` | Produced by `tools/export_layout_onnx.py` |
+| PaddleOCR-VL-1.8 weights (safetensors + tokenizer + config) | `models/paddleocr-vl-1.8/` | HF `PaddlePaddle/PaddleOCR-VL-1.8` (pinned revision in the manifest) |
+| PP-DocLayoutV4 weights (safetensors + config) | `models/pp-doclayoutv4/` | HF `PaddlePaddle/PP-DocLayoutV4_safetensors` (pinned revision in the manifest) |
 
 Exact files, sizes and checksums are recorded in `models/manifest.toml` once they are known.
 
 ## 8. Platforms and native libraries
 
 - **Targets:** Windows x86_64 (MSVC), Linux x86_64 and aarch64 (glibc), macOS arm64.
-- **ONNX Runtime:** statically linked where possible (`ort` `download-binaries`, the
-  default, which uses pyke static builds). Where an execution provider needs shared
-  libraries (CUDA/TensorRT), they are fetched by the build, copied next to the binary
-  (`copy-dylibs`), and **shipped in the release package**. Users never install ONNX Runtime
-  or set `ORT_DYLIB_PATH`. The build cache is `.cache/ort/`, set through
-  `.cargo/config.toml`.
-- **PDFium:** statically linked if feasible. Otherwise a pinned prebuilt library is fetched
-  by `build.rs` (with a sha256 check) and bundled next to the binary. Spike S1 decides.
+- **Models run in native Rust** (Candle, through `oar-ocr-vl`). There is no ONNX Runtime.
+  Candle's CUDA and Metal backends are enabled per target with cargo features. Whether a
+  CUDA build still starts on a machine without CUDA is verified in S4.
+- **PDFium:** a pinned prebuilt shared library fetched by `build.rs` (sha256-checked) and
+  bundled next to the binary (D-8).
 - **Not bundled:** the GPU driver and the CUDA/cuDNN runtime. Their absence means CPU
   fallback, and `scry doctor` explains it.
 - **Release package layout:** `scry[.exe]` + bundled shared libraries (if any) +
-  `LICENSES/` (third-party notices for ONNX Runtime, PDFium, etc.) + `models/README.md`.
+  `LICENSES/` (third-party notices for PDFium, Candle, model licenses, etc.) + `models/README.md`.
   Models are not included.

@@ -98,3 +98,26 @@ has been verified locally. The other three targets are pinned but unverified unt
 or S4.
 **Go/no-go:** **GO.** On Windows x86_64, PDFium renders a fixture page to RGB (612×792 at
 72 dpi, pixels checked) and extracts its text layer.
+
+## D-9 — Native Rust models: PaddleOCR-VL-1.8 + PP-DocLayoutV4 via `oar-ocr-vl` (2026-12-10)
+
+**Context:** SPEC v0.1 used PaddleOCR-VL-1.6 with PP-DocLayoutV3, and ran layout through ONNX
+Runtime after a Python ONNX export. `oar-ocr-vl` 0.11.2 (2026-12-03, Apache-2.0) loads
+PP-DocLayoutV2/V3/V4 **and** PaddleOCR-VL v1/1.5/1.6/1.8 straight from the safetensors
+checkpoints in Candle, with `cuda` and `metal` features. Its dependencies are Candle,
+`tokenizers` (with `onig`, a C library compiled and linked statically by its build) and
+`image`. It has no ONNX Runtime. The latest official releases are PaddleOCR-VL-1.8
+(2026-08-31) and PP-DocLayoutV4 (2026-08-25), and `oar-ocr-vl`'s own page parser pairs them.
+**Decision (approved by the user):** Use the latest models, PaddleOCR-VL-1.8 and
+PP-DocLayoutV4, pinned to HF revisions in `models/manifest.toml`. Run both stages natively in
+Rust through `oar-ocr-vl`, behind our own `LayoutDetector`/`Recognizer` traits. Drop ONNX
+Runtime, the ONNX export script and the `ORT_CACHE_DIR` setting. SPEC goes to v0.2.
+**Trade-off checked:** GPU coverage is unchanged in practice. The recognizer, which does most
+of the work, was already Candle-only (CUDA/Metal) in v0.1. Only the layout stage loses its
+candidate ORT backends (DirectML for AMD/Intel GPUs on Windows; CoreML on macOS, which Metal
+replaces). All four targets remain supported on CPU.
+**Consequences:** S2 becomes a native layout spike with Python-reference parity; T4.2 is
+dropped. S4 must confirm that a `cuda` build still starts on machines without CUDA (it depends
+on how Candle/cudarc loads CUDA) and that `candle-flash-attn` (compute capability ≥ 8.0)
+does not stop older GPUs from running. We depend on one community crate for both models, and
+the traits keep it swappable.

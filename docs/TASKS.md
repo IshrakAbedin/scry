@@ -28,9 +28,9 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | done |
-| S2 🔽 | **Layout ONNX:** `tools/export_layout_onnx.py` exports PP-DocLayoutV3 to `models/pp-doclayoutv3.onnx` (watch for float64 sin/cos in the position embedding; fold it to a constant if needed); `tools/reference_layout.py` dumps reference boxes for the fixtures as JSON; Rust `ort` runs the ONNX model on CPU and matches the reference. Settle `ort` linking per AGENTS §8a: static (default `download-binaries`) for CPU, plus bundled provider dylibs (`copy-dylibs`) for CUDA; never system ORT or `load-dynamic` with a user path. Confirm that downloads land in `.cache/ort/`. Define the per-target EP feature matrix (Linux/Windows: cuda; macOS: coreml; Windows DirectML evaluated) and check for feature conflicts with `oar-ocr` | M0 | blocked: waiting for models/pp-doclayoutv3-src/ |
-| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.6** weights with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.6 does not load, record why and evaluate alternatives (patching, or a llama.cpp GGUF backend) | M0 | blocked: waiting for models/paddleocr-vl-1.6/ |
-| S4 | **GPU build portability:** build with the platform accelerator features (ORT EP + Candle CUDA/Metal); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
+| S2 🔽 | **Layout (native):** load PP-DocLayoutV4 from `models/pp-doclayoutv4/` with `oar-ocr-vl` (`PpDocLayoutV4`, Candle) on CPU; run it on fixture pages. `tools/reference_layout.py` runs the official Python model and dumps reference boxes as JSON; Rust output matches it (IoU ≥ 0.95, same class, same reading order). Check `oar-ocr-vl` for conflicts with our deps (`image`, `pdfium-render`) and that it builds without network access at build time | M0 | todo |
+| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.8** from `models/paddleocr-vl-1.8/` with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.8 does not load, record why and evaluate alternatives (1.6, or a llama.cpp GGUF backend) | M0 | todo |
+| S4 | **GPU build portability:** build with the platform accelerator features (`oar-ocr-vl` `cuda` on Windows/Linux, `metal` on macOS, enabled per target); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
 | S5 | Spike review: summarise findings and propose any SPEC changes. **Stop for the user's approval** | S1–S4 | todo |
 
 ## M2 — Core skeleton (no models)
@@ -61,9 +61,9 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | T4.1 | `trait LayoutDetector` plus a fake implementation | T2.1 | todo |
-| T4.2 | Preprocessing (resize, normalise, tensor layout) checked against values dumped by the Python reference | S2 | todo |
-| T4.3 | Postprocessing: thresholds, mapping back to page coordinates, class mapping, reading order (unit-tested on synthetic tensors) | T4.1 | todo |
-| T4.4 | ORT detector wired up; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | T4.2, T4.3 | todo |
+| T4.2 | Preprocessing (resize, normalise, tensor layout) checked against values dumped by the Python reference | S2 | dropped: preprocessing happens inside `oar-ocr-vl` (D-9); parity is checked end to end in T4.4 |
+| T4.3 | Mapping `oar-ocr-vl` layout output to domain `Region`s: thresholds, page coordinates, class mapping, reading order (unit-tested on synthetic detector output) | T4.1 | todo |
+| T4.4 | `oar-ocr-vl` PP-DocLayoutV4 detector wired up behind `LayoutDetector`; gated parity test against `reference_layout.py` output (IoU ≥ 0.95) | S2, T4.3 | todo |
 
 ## M5 — Recognition + assembly
 
@@ -92,7 +92,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T7.1 | Real CUDA probes (ORT EP, Candle) feeding into T2.5; gated GPU tests | S4, T2.5 | todo |
+| T7.1 | Real accelerator probes (Candle CUDA/Metal) feeding into T2.5; gated GPU tests | S4, T2.5 | todo |
 | T7.2 | Verify the CPU-only fallback with the same binary (scenario from S4) | T7.1 | todo |
 | T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | todo |
 | T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | todo |
@@ -101,7 +101,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled ONNX Runtime/PDFium libs + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | todo |
+| T8.1 | `scripts/release.{sh,ps1}`: release profile (strip, LTO); assemble the per-platform package (binary + bundled PDFium library + `LICENSES/`); test that the **packaged** binary runs `--version` and `doctor` from a fresh temporary folder | M7 | todo |
 | T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | todo |
 | T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | todo |
 | T8.3 | Final review pass against SPEC; update the spec version; tag only on the user's request | T8.2 | todo |
@@ -160,3 +160,12 @@ PDFium chromium/8179; `scry::ingest::pdfium` binds it, renders page 1 to RGB (61
 A deliberately wrong pinned sha256 fails the build (exit 101) and extracts nothing. Not a
 gated test: the build guarantees the library, so the test always runs. Only verified on
 Windows x86_64 so far.
+
+**2026-12-10 — Spec v0.2 (D-9, user-approved).** The user asked for the latest model versions
+and native Rust if no platform or GPU/CPU support is lost. Switched to PaddleOCR-VL-1.8 +
+PP-DocLayoutV4 through `oar-ocr-vl` (Candle), and dropped ONNX Runtime. Rewrote S2, S3, S4,
+T4.3, T4.4, T7.1 and T8.1; dropped T4.2. The user explicitly authorised the agent to download
+the weights (they have no HF CLI). Downloaded with `huggingface_hub` through
+`scripts/uv.sh run --with`, with `HF_HOME=.cache/hf` (in the repo), pinned to the revisions in
+`models/manifest.toml`. Incident: stopping the first (1.6/V3) background download left its
+Python child running. It was found, stopped by PID, and its partial files were removed.
