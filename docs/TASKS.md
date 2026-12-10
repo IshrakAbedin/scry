@@ -85,7 +85,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T6.2 | Plain renderer; snapshot tests from scripted event sequences | T6.1 | done |
 | T6.3 | JSON-lines renderer; schema test | T6.1 | done |
 | T6.4 | Rich renderer: header, spinner status lines, ⎿ step tree, ✓/✗ with timings, progress bars | T6.1 | done |
-| T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | todo |
+| T6.5 | Summary table and error boxes with hints; narrow-terminal fallback | T6.4 | done |
 | T6.6 | Rich output for `doctor` and `models` | T6.4, T2.8 | todo |
 
 ## M7 — GPU + performance
@@ -448,3 +448,15 @@ Green: 7 tests:
 `main` wires rich mode with an 80 ms tick and falls back to plain without VT support. Not
 yet verified on a real interactive terminal: the agent's shell captures stderr through a
 pipe. The user should check it visually.
+
+**2026-12-10 — T6.5 done (D-38).** Red: `E0432 error_box, pages_per_second`. Green: 6 tests
+in `tests/ui_summary.rs`:
+- reviewed snapshots: the final screen with its box and table, the narrow final screen
+  (no box or table, hint kept), and a 60-column wrapped box;
+- a table too wide for the terminal falls back to a totals line;
+- box rows all have equal width and fit the terminal;
+- the narrow error form;
+- pages-per-second formatting.
+
+The `ui_rich__rich_final` snapshot was re-reviewed, since it now shows the box and table.
+Rich mode in `main` boxes run-level errors. Not seen on a real interactive terminal.

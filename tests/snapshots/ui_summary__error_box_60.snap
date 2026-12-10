@@ -1,0 +1,11 @@
+---
+source: tests/ui_summary.rs
+expression: boxed
+---
+╭─ ✗ error ─────────────────────────────────────────────╮
+│ Layout model not found at models/pp-doclayoutv4/. The │
+│ directory exists but model.safetensors is missing.    │
+│                                                       │
+│ hint: Run `scry models where` for download            │
+│ instructions.                                         │
+╰───────────────────────────────────────────────────────╯

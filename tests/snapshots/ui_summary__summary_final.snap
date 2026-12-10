@@ -1,0 +1,19 @@
+---
+source: tests/ui_summary.rs
+expression: shown
+---
+scry 0.1.0 · CPU
+  PP-DocLayoutV4 129c3f7
+  note: NVIDIA GeForce GTX 1060 has compute capability 6.1; scry needs 8.0 or newer
+✓ docs/report.pdf · 2 pages, 4 regions → out/report.md · 1m 04s
+╭─ ✗ failed ──────────────────────────────────────────────────────────╮
+│ scans/broken.png: could not decode the image: invalid PNG signature │
+│                                                                     │
+│ hint: Check that the file opens in an image viewer.                 │
+╰─────────────────────────────────────────────────────────────────────╯
+
+  File             Pages  Regions    Time  Pages/s  Output
+  ───────────────────────────────────────────────────────────────────
+  docs/report.pdf      2        4  1m 04s     0.03  out/report.md
+  ───────────────────────────────────────────────────────────────────
+  Total                2        4  1m 04s     0.03  1 of 2 files done

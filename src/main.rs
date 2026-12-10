@@ -11,7 +11,7 @@ use scry::models::{Manifest, resolve_models_dir};
 use scry::ui::doctor::render_plain;
 use scry::ui::json::{JsonRenderer, run_error_json};
 use scry::ui::plain::PlainRenderer;
-use scry::ui::rich::{RichOptions, RichRenderer};
+use scry::ui::rich::{RichOptions, RichRenderer, error_box};
 use scry::ui::{Mode, Renderer, TermInfo, choose_mode, color_enabled, pump};
 
 fn main() -> ExitCode {
@@ -81,6 +81,18 @@ fn run_documents(cli: &Cli, models_dir: &Path) -> ExitStatus {
         Ok(status) => status,
         Err(err) if mode == Mode::Json => {
             eprintln!("{}", run_error_json(&err));
+            err.exit_status()
+        }
+        Err(err) if mode == Mode::Rich => {
+            for line in error_box(
+                "error",
+                &err.to_string(),
+                err.hint().as_deref(),
+                term.columns(),
+                color,
+            ) {
+                eprintln!("{line}");
+            }
             err.exit_status()
         }
         Err(err) => report_error(&err),

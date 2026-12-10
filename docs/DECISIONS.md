@@ -692,3 +692,25 @@ use the plain renderer.
   additionally follows `color_enabled` (D-34).
 - **Tests** interpret the byte stream with a small virtual screen (`tests/common/screen.rs`)
   and snapshot what is visible.
+
+## D-38 — Summary table and error boxes (2026-12-10)
+
+**Context:** T6.5 (SPEC §5). Candidate crates were `comfy-table` and `indicatif`.
+**Decision:** both are hand-written in `ui::rich` on top of `console`'s width measurement,
+which avoids adding dependencies for about 150 lines of layout code.
+- **Summary table** (rich mode, after `RunFinished`):
+  - columns File, Pages, Regions, Time, Pages/s and Output, with numbers right-aligned;
+  - one row per **finished** file, and a Total row whose Output cell reads "N of M files
+    done";
+  - failed files are not rows: they already appear as error boxes, and a file that fails
+    before it starts has no path in its event.
+  - Pages per second has 2 decimals under 10 and 1 above, and shows `—` for zero time.
+  - When the terminal is narrow, or the table would not fit, a single totals line replaces
+    it.
+- **Error boxes** (`error_box(title, message, hint, width, color)`):
+  - rounded corners in red; the text is word-wrapped (words that are too long are split);
+  - a blank line, then `hint: …` dimmed;
+  - width is at most min(terminal − 1, 80), and smaller when the text is short.
+  - Under 60 columns, `✗ message` plus an indented hint replaces the box.
+  - Used for failed files and, in rich mode, for run-level errors in `main`. Plain, quiet
+    and JSON modes are unchanged.

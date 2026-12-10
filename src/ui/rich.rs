@@ -64,6 +64,17 @@ pub struct RichRenderer<W: Write> {
     now: Duration,
     file: Option<FileView>,
     live_lines: usize,
+    /// Finished files, for the summary table.
+    rows: Vec<Row>,
+}
+
+#[derive(Debug, Clone)]
+struct Row {
+    path: String,
+    pages: u32,
+    regions: u32,
+    elapsed: Duration,
+    output: String,
 }
 
 impl<W: Write> std::fmt::Debug for RichRenderer<W> {
@@ -88,6 +99,7 @@ impl<W: Write> RichRenderer<W> {
             now: Duration::ZERO,
             file: None,
             live_lines: 0,
+            rows: Vec::new(),
         }
     }
 
@@ -264,6 +276,13 @@ impl<W: Write> RichRenderer<W> {
                         regions,
                     } => {
                         let target = output.as_deref().map_or("stdout".to_owned(), show_path);
+                        self.rows.push(Row {
+                            path: path.clone().unwrap_or_default(),
+                            pages: *pages,
+                            regions: *regions,
+                            elapsed: *elapsed,
+                            output: target.clone(),
+                        });
                         vec![format!(
                             "{} {} {} {}, {} → {} {}",
                             self.paint("✓", Style::new().green()),
@@ -275,33 +294,105 @@ impl<W: Write> RichRenderer<W> {
                             self.dim(&format!("· {}", format_duration(*elapsed)))
                         )]
                     }
-                    FileOutcome::Failed { message, hint } => {
-                        let mut lines = vec![format!(
-                            "{} {}",
-                            self.paint("✗", Style::new().red()),
-                            message
-                        )];
-                        if let Some(hint) = hint {
-                            lines.push(self.dim(&format!("  {hint}")));
-                        }
-                        lines
-                    }
+                    FileOutcome::Failed { message, hint } => error_box(
+                        "failed",
+                        message,
+                        hint.as_deref(),
+                        self.opts.width,
+                        self.opts.color,
+                    ),
                 }
             }
             ProgressEvent::RunFinished {
                 succeeded,
                 failed,
                 elapsed,
-            } => {
-                let total = succeeded + failed;
-                vec![self.dim(&format!(
-                    "Done: {succeeded} of {} · {}",
-                    count(total as u64, "file"),
-                    format_duration(*elapsed)
-                ))]
-            }
+            } => self.summary(*succeeded, *failed, *elapsed),
             _ => Vec::new(),
         }
+    }
+
+    /// The end-of-run summary: a table of finished files with a total row, or (narrow, or
+    /// too wide for the terminal) a single totals line.
+    fn summary(&self, succeeded: usize, failed: usize, elapsed: Duration) -> Vec<String> {
+        let pages: u32 = self.rows.iter().map(|r| r.pages).sum();
+        let regions: u32 = self.rows.iter().map(|r| r.regions).sum();
+        let files = format!(
+            "{succeeded} of {} done",
+            count((succeeded + failed) as u64, "file")
+        );
+        let totals = format!(
+            "{}, {} in {} ({} pages/s); {files}",
+            count(pages, "page"),
+            count(regions, "region"),
+            format_duration(elapsed),
+            pages_per_second(pages, elapsed)
+        );
+        if self.rows.is_empty() || self.is_narrow() {
+            return vec![self.dim(&totals)];
+        }
+        let header = ["File", "Pages", "Regions", "Time", "Pages/s", "Output"];
+        let mut cells: Vec<[String; 6]> = self
+            .rows
+            .iter()
+            .map(|r| {
+                [
+                    r.path.clone(),
+                    r.pages.to_string(),
+                    r.regions.to_string(),
+                    format_duration(r.elapsed),
+                    pages_per_second(r.pages, r.elapsed),
+                    r.output.clone(),
+                ]
+            })
+            .collect();
+        let total = [
+            "Total".to_owned(),
+            pages.to_string(),
+            regions.to_string(),
+            format_duration(elapsed),
+            pages_per_second(pages, elapsed),
+            files,
+        ];
+        let mut widths = header.map(measure_text_width);
+        for row in cells.iter().chain(std::iter::once(&total)) {
+            for (w, cell) in widths.iter_mut().zip(row) {
+                *w = (*w).max(measure_text_width(cell));
+            }
+        }
+        let gap = 2;
+        let table_width = 2 + widths.iter().sum::<usize>() + gap * (widths.len() - 1);
+        if table_width > self.line_width() {
+            return vec![self.dim(&totals)];
+        }
+        let format_row = |row: &[String; 6]| {
+            let mut line = String::from("  ");
+            for (i, (cell, w)) in row.iter().zip(widths).enumerate() {
+                let pad = " ".repeat(w - measure_text_width(cell));
+                // Numbers are right-aligned; text columns left-aligned.
+                if (1..=4).contains(&i) {
+                    line.push_str(&pad);
+                    line.push_str(cell);
+                } else {
+                    line.push_str(cell);
+                    if i + 1 < row.len() {
+                        line.push_str(&pad);
+                    }
+                }
+                if i + 1 < row.len() {
+                    line.push_str(&" ".repeat(gap));
+                }
+            }
+            line
+        };
+        let rule = format!("  {}", "─".repeat(table_width - 2));
+        let mut lines = vec![String::new()];
+        lines.push(self.paint(&format_row(&header.map(str::to_owned)), Style::new().bold()));
+        lines.push(self.dim(&rule));
+        lines.extend(cells.drain(..).map(|row| format_row(&row)));
+        lines.push(self.dim(&rule));
+        lines.push(format_row(&total));
+        lines
     }
 
     fn update_state(&mut self, event: &ProgressEvent) {
@@ -358,6 +449,121 @@ impl<W: Write> RichRenderer<W> {
             _ => {}
         }
     }
+}
+
+/// Pages per second, formatted for the summary: two decimals under 10, one above; `—` when
+/// no time has passed.
+pub fn pages_per_second(pages: u32, elapsed: Duration) -> String {
+    let secs = elapsed.as_secs_f64();
+    if secs <= 0.0 {
+        return "—".to_owned();
+    }
+    let rate = f64::from(pages) / secs;
+    if rate < 10.0 {
+        format!("{rate:.2}")
+    } else {
+        format!("{rate:.1}")
+    }
+}
+
+/// Widest an error box gets, so it stays short on wide terminals.
+const BOX_MAX: usize = 80;
+
+/// A short boxed error with an optional hint (SPEC §5), as lines narrower than `width`. Under
+/// `NARROW_WIDTH` columns it is `✗ message` and an indented hint, without a box.
+pub fn error_box(
+    title: &str,
+    message: &str,
+    hint: Option<&str>,
+    width: u16,
+    color: bool,
+) -> Vec<String> {
+    let paint = |text: &str, style: Style| {
+        if color {
+            style.force_styling(true).apply_to(text).to_string()
+        } else {
+            text.to_owned()
+        }
+    };
+    let red = Style::new().red();
+    if width < crate::ui::NARROW_WIDTH {
+        let mut lines = vec![format!("{} {message}", paint("✗", red.clone()))];
+        if let Some(hint) = hint {
+            lines.push(paint(&format!("  {hint}"), Style::new().dim()));
+        }
+        return lines;
+    }
+    // Box width (borders included): at most width − 1 and BOX_MAX, at least what the title
+    // needs; text is wrapped to the inside.
+    let outer = usize::from(width).saturating_sub(1).min(BOX_MAX);
+    let inner = outer - 4;
+    let mut body: Vec<(String, bool)> = wrap(message, inner)
+        .into_iter()
+        .map(|l| (l, false))
+        .collect();
+    if let Some(hint) = hint {
+        body.push((String::new(), false));
+        body.extend(
+            wrap(&format!("hint: {hint}"), inner)
+                .into_iter()
+                .map(|l| (l, true)),
+        );
+    }
+    let used = body
+        .iter()
+        .map(|(l, _)| measure_text_width(l))
+        .max()
+        .unwrap_or(0);
+    let inner = used.max(measure_text_width(title) + 4).min(inner);
+    let top_fill = inner + 2 - measure_text_width(title) - 3;
+    let mut lines = vec![paint(
+        &format!("╭─ ✗ {title} {}╮", "─".repeat(top_fill.saturating_sub(2))),
+        red.clone(),
+    )];
+    for (line, is_hint) in body {
+        let pad = " ".repeat(inner - measure_text_width(&line));
+        let text = if is_hint {
+            paint(&line, Style::new().dim())
+        } else {
+            line
+        };
+        lines.push(format!(
+            "{} {text}{pad} {}",
+            paint("│", red.clone()),
+            paint("│", red.clone())
+        ));
+    }
+    lines.push(paint(&format!("╰{}╯", "─".repeat(inner + 2)), red));
+    lines
+}
+
+/// Greedy word wrap to `width` columns; words longer than the width are split.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let mut word = word.to_owned();
+        while measure_text_width(&word) > width {
+            if !line.is_empty() {
+                lines.push(std::mem::take(&mut line));
+            }
+            let head: String = word.chars().take(width).collect();
+            word = word.chars().skip(width).collect();
+            lines.push(head);
+        }
+        if line.is_empty() {
+            line = word;
+        } else if measure_text_width(&line) + 1 + measure_text_width(&word) <= width {
+            line.push(' ');
+            line.push_str(&word);
+        } else {
+            lines.push(std::mem::replace(&mut line, word));
+        }
+    }
+    if !line.is_empty() || lines.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// `text` if it fits in `width` columns, else `…` plus its rightmost characters.
