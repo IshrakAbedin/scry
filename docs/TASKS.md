@@ -54,7 +54,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T3.2 | Image ingest with EXIF orientation; tests for each format | T3.1 | done |
 | T3.3 | PDF ingest: rendering at `--dpi`, page selection, text-layer extraction (gated on PDFium being present) | T3.1, S1 | done |
 | T3.4 | Text-layer usability heuristic plus `--ocr auto|always|never`; decision recorded | T3.3 | done |
-| T3.5 | Input discovery: multiple inputs, directories, `--recursive`, unsupported-type errors, partial-failure handling (exit code 3) | T3.2 | todo |
+| T3.5 | Input discovery: multiple inputs, directories, `--recursive`, unsupported-type errors, partial-failure handling (exit code 3) | T3.2 | done |
 
 ## M4 — Layout
 
@@ -296,3 +296,12 @@ in release (3 release runs). `pdfium_spike.rs` superseded and removed.
 threshold boundary; 90% image coverage boundary; garbled text; the `--ocr` decision table for
 auto/always/never; the CLI-to-library mapping) and 1 PDF test (text fixture: coverage < 1%,
 usable; scan fixture: coverage > 99%, not usable).
+
+**2026-12-10 — T3.5 done (D-23).** Red: `E0432 unresolved import scry::ingest::discover`.
+Green: 9 tests covering ordered explicit inputs with the kind sniffed from content (a PDF named
+.jpg); a sorted depth-first recursive walk that skips notes.txt; a directory without
+`--recursive` as a per-input error; unsupported, missing and empty inputs; duplicate removal
+across spellings; an empty directory as an error; a batch that continues past failures with
+exit 3 and FileFinished for every entry; exit 0/1/3; missing models stopping the batch with
+exit 4 after one call. Open item for the run wiring: a directory expanding to several files
+needs `--output` (see D-23).

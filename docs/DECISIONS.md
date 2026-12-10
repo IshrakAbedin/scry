@@ -338,3 +338,27 @@ page-covering image").
 every page. `--ocr never` never runs the models and uses whatever text layer exists, even an
 empty one. The renderer should show a note for such pages (T6.x). The thresholds are constants,
 not flags. Revisit them with real documents in M8.
+
+## D-23 — Input discovery and batch failures (2026-12-10)
+
+**Context:** T3.5 (SPEC §2.1 "Directories", "Unsupported or corrupt input"; §4 exit codes).
+**Decision:** `ingest::discover::discover(inputs, recursive)` returns one
+`Result<InputFile, Error>` per file, in input order.
+- **Explicit files:** the kind (image or PDF) is sniffed from the first bytes, so misnamed
+  files work. Missing, empty and unsupported files become `Err` entries in their place.
+- **Directories:** a directory needs `--recursive` (a literal reading of the spec);
+  without it, the directory is a per-input error that names the flag. With it, the walk is
+  depth first and sorted by name for deterministic output. Supported extensions are
+  pdf/png/jpg/jpeg/webp/bmp/tif/tiff, matched case-insensitively. Other files in the walk are
+  skipped quietly, because directories often hold unrelated files. Symlinked directories
+  are not followed. A directory with no supported files is an error, not a silent success.
+- **Duplicates:** a file reached twice (by canonical path) is processed only the first time.
+
+`run_batch(entries, sink, process)` runs each `Ok` entry and continues past failures. It
+emits `FileFinished` for every entry (discovery errors included) and then `RunFinished`. The
+exit status follows `ExitStatus::for_batch` (0 / 1 / 3). Exception: an error with exit 4
+(missing models or library) or exit 5 (GPU unavailable) stops the batch at once and wins,
+since it would repeat for every file.
+**Open:** "several inputs need `--output`" is checked in `cli::validate` on the raw inputs.
+A single directory that expands to several files must get the same check when the run is
+wired up (T6.x).
