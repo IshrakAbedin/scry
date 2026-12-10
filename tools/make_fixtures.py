@@ -9,7 +9,10 @@ deterministic: no timestamps, no random IDs.
 
 from __future__ import annotations
 
+import io
+import zlib
 from pathlib import Path
+from typing import Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
@@ -41,6 +44,15 @@ def build_text_pdf() -> bytes:
         b"<< /Length " + str(len(content)).encode("ascii") + b" >>\nstream\n" + content + b"endstream",
     ]
 
+    return _pdf_bytes(objects)
+
+
+def _stream(data: bytes, extra: bytes = b"") -> bytes:
+    return b"<< /Length " + str(len(data)).encode("ascii") + extra + b" >>\nstream\n" + data + b"\nendstream"
+
+
+def _pdf_bytes(objects: list[bytes]) -> bytes:
+    """Serialise numbered objects (1-based, object 1 is the catalog) with a correct xref."""
     out = bytearray(b"%PDF-1.4\n")
     offsets = []
     for number, body in enumerate(objects, start=1):
@@ -153,12 +165,129 @@ def write_region_crop(path: Path, box: tuple[int, int, int, int]) -> Path:
     return path
 
 
+# --- Ingest fixtures (T3.1) -----------------------------------------------------------
+
+# Displayed size of the marker picture: white, with a red block in the top-left corner, so
+# any wrong rotation or mirroring moves the block.
+MARKER_SIZE = (120, 80)
+MARKER_BLOCK = (0, 0, 30, 20)
+
+
+def _encode(img, fmt: str, **params) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format=fmt, **params)
+    return buf.getvalue()
+
+
+def build_marker():
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", MARKER_SIZE, "white")
+    ImageDraw.Draw(img).rectangle(
+        [MARKER_BLOCK[0], MARKER_BLOCK[1], MARKER_BLOCK[2] - 1, MARKER_BLOCK[3] - 1], fill=(255, 0, 0)
+    )
+    return img
+
+
+def build_marker_exif6_jpeg() -> bytes:
+    """Pixels stored rotated 90 degrees counter-clockwise; EXIF orientation 6 says
+    "rotate 90 degrees clockwise to display", which gives back the marker picture."""
+    from PIL import Image
+
+    stored = build_marker().transpose(Image.Transpose.ROTATE_90)
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    return _encode(stored, "JPEG", quality=95, exif=exif.tobytes())
+
+
+def build_multipage_tiff() -> bytes:
+    """Three 100x60 pages in distinct shades of grey (page 1 darkest)."""
+    from PIL import Image
+
+    pages = [Image.new("RGB", (100, 60), (shade, shade, shade)) for shade in (40, 120, 200)]
+    return _encode(pages[0], "TIFF", save_all=True, append_images=pages[1:])
+
+
+def build_text_pdf_pages(count: int = 3) -> bytes:
+    """`count` US Letter pages, page n saying "Page n of count" (a real text layer)."""
+    objects: list[bytes] = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"",  # pages tree, filled in below
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    kids = []
+    for n in range(1, count + 1):
+        page_obj, content_obj = len(objects) + 1, len(objects) + 2
+        kids.append(f"{page_obj} 0 R")
+        content = f"BT /F1 28 Tf 72 700 Td (Page {n} of {count}) Tj ET\n".encode("ascii")
+        objects.append(
+            (
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH_PT} {PAGE_HEIGHT_PT}] "
+                f"/Resources << /Font << /F1 3 0 R >> >> /Contents {content_obj} 0 R >>"
+            ).encode("ascii")
+        )
+        objects.append(_stream(content))
+    objects[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {count} >>".encode("ascii")
+    return _pdf_bytes(objects)
+
+
+def build_scanned_pdf() -> bytes:
+    """One US Letter page that is only an image (the layout page at 72 dpi): no text layer."""
+    from PIL import Image
+
+    img = build_layout_page().resize((PAGE_WIDTH_PT, PAGE_HEIGHT_PT), Image.Resampling.LANCZOS)
+    pixels = zlib.compress(img.tobytes(), 9)
+    content = f"q {PAGE_WIDTH_PT} 0 0 {PAGE_HEIGHT_PT} 0 0 cm /Im0 Do Q\n".encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH_PT} {PAGE_HEIGHT_PT}] "
+            "/Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>"
+        ).encode("ascii"),
+        _stream(content),
+        _stream(
+            pixels,
+            (
+                f" /Type /XObject /Subtype /Image /Width {img.width} /Height {img.height}"
+                " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode"
+            ).encode("ascii"),
+        ),
+    ]
+    return _pdf_bytes(objects)
+
+
+def _png(img) -> bytes:
+    return _encode(img, "PNG", optimize=False)
+
+
+# Every fixture, by file name -> builder returning its bytes. main() writes them all.
+FIXTURES: dict[str, Callable[[], bytes]] = {
+    TEXT_PDF_NAME: build_text_pdf,
+    LAYOUT_PAGE_NAME: lambda: _png(build_layout_page()),
+    **{f"{name}.png": (lambda box=box: _png(build_layout_page().crop(box))) for name, box in REGION_CROPS.items()},
+    "marker.png": lambda: _png(build_marker()),
+    "marker.bmp": lambda: _encode(build_marker(), "BMP"),
+    "marker.webp": lambda: _encode(build_marker(), "WEBP", lossless=True),
+    "marker-exif6.jpg": build_marker_exif6_jpeg,
+    "multipage-3.tiff": build_multipage_tiff,
+    "text-3page.pdf": build_text_pdf_pages,
+    "scanned-1page.pdf": build_scanned_pdf,
+    # Broken and unsupported inputs.
+    "corrupt.png": lambda: b"\x89PNG\r\n\x1a\n" + b"this is not a real png chunk stream" * 4,
+    "truncated.jpg": lambda: build_marker_exif6_jpeg()[:200],
+    "corrupt.pdf": lambda: b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\ngarbage",
+    "empty.png": lambda: b"",
+    "empty.pdf": lambda: b"",
+    "notes.txt": lambda: b"not a document\n",
+}
+
+
 def main() -> None:
-    written = [
-        write_text_pdf(FIXTURES_DIR / TEXT_PDF_NAME),
-        write_layout_page_png(FIXTURES_DIR / LAYOUT_PAGE_NAME),
-    ] + [write_region_crop(FIXTURES_DIR / f"{name}.png", box) for name, box in REGION_CROPS.items()]
-    for path in written:
+    FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
+    for name, build in FIXTURES.items():
+        path = FIXTURES_DIR / name
+        path.write_bytes(build())
         print(f"wrote {path.relative_to(REPO_ROOT).as_posix()} ({path.stat().st_size} bytes)")
 
 

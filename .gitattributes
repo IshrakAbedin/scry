@@ -4,3 +4,8 @@
 *.jpg binary
 *.pdf binary
 *.onnx binary
+*.webp binary
+*.tif binary
+*.tiff binary
+*.bmp binary
+*.jpeg binary

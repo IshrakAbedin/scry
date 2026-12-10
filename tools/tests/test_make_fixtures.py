@@ -67,3 +67,91 @@ def test_region_crops_match_reference_boxes(tmp_path: Path) -> None:
             assert img.size == (box[2] - box[0], box[3] - box[1])
         assert path.stat().st_size < 500 * 1024
     assert set(mf.REGION_CROPS) == {"crop-text", "crop-table"}
+
+
+# --- T3.1: ingest fixtures -------------------------------------------------------------
+
+EXPECTED_INGEST_FIXTURES = {
+    "marker.png", "marker.bmp", "marker.webp", "marker-exif6.jpg", "multipage-3.tiff",
+    "text-3page.pdf", "scanned-1page.pdf", "corrupt.png", "truncated.jpg", "corrupt.pdf",
+    "empty.png", "empty.pdf", "notes.txt",
+}
+
+
+def test_registry_covers_every_ingest_fixture() -> None:
+    mf = _load()
+    assert EXPECTED_INGEST_FIXTURES <= set(mf.FIXTURES)
+
+
+def test_every_registered_fixture_is_deterministic_and_small() -> None:
+    mf = _load()
+    for name, build in mf.FIXTURES.items():
+        first, second = build(), build()
+        assert first == second, f"{name} is not deterministic"
+        assert len(first) < 500 * 1024, f"{name} is {len(first)} bytes"
+
+
+def _image(data: bytes):
+    import io
+
+    from PIL import Image
+
+    return Image.open(io.BytesIO(data))
+
+
+def test_marker_images_decode_to_the_same_displayed_picture() -> None:
+    from PIL import ImageOps
+
+    mf = _load()
+    for name in ["marker.png", "marker.bmp", "marker.webp", "marker-exif6.jpg"]:
+        img = ImageOps.exif_transpose(_image(mf.FIXTURES[name]())).convert("RGB")
+        assert img.size == mf.MARKER_SIZE, name
+        # Red block in the displayed top-left corner, white elsewhere (JPEG: tolerance).
+        r, g, b = img.getpixel((5, 5))
+        assert r > 200 and g < 60 and b < 60, (name, (r, g, b))
+        assert min(img.getpixel((mf.MARKER_SIZE[0] - 5, mf.MARKER_SIZE[1] - 5))) > 200, name
+
+
+def test_exif_jpeg_is_stored_rotated_with_orientation_6() -> None:
+    mf = _load()
+    img = _image(mf.FIXTURES["marker-exif6.jpg"]())
+    assert img.getexif().get(0x0112) == 6
+    assert img.size == (mf.MARKER_SIZE[1], mf.MARKER_SIZE[0]), "pixels are stored rotated"
+
+
+def test_tiff_has_three_distinct_pages() -> None:
+    mf = _load()
+    img = _image(mf.FIXTURES["multipage-3.tiff"]())
+    assert img.n_frames == 3
+    shades = []
+    for frame in range(3):
+        img.seek(frame)
+        shades.append(img.convert("L").getpixel((1, 1)))
+    assert len(set(shades)) == 3, shades
+
+
+def test_multi_page_text_pdf_has_one_phrase_per_page() -> None:
+    mf = _load()
+    data = mf.FIXTURES["text-3page.pdf"]()
+    assert b"/Count 3" in data
+    for n in (1, 2, 3):
+        assert f"(Page {n} of 3)".encode() in data
+
+
+def test_scanned_pdf_has_an_image_and_no_text_layer() -> None:
+    mf = _load()
+    data = mf.FIXTURES["scanned-1page.pdf"]()
+    assert b"/Subtype /Image" in data
+    assert b"BT" not in data and b"/Font" not in data
+
+
+def test_broken_inputs_are_broken() -> None:
+    import pytest
+
+    mf = _load()
+    for name in ["corrupt.png", "truncated.jpg"]:
+        with pytest.raises(Exception):
+            _image(mf.FIXTURES[name]()).load()
+    assert mf.FIXTURES["corrupt.pdf"]().startswith(b"%PDF")
+    assert b"%%EOF" not in mf.FIXTURES["corrupt.pdf"]()
+    assert mf.FIXTURES["empty.png"]() == b"" == mf.FIXTURES["empty.pdf"]()

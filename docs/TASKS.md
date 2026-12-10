@@ -50,7 +50,7 @@ has been written outside the repo, apart from the cargo registry cache.
 
 | ID | Task | Dep | Status |
 |---|---|---|---|
-| T3.1 | Fixture generator extended: PNG/JPEG (with EXIF rotation)/WebP/TIFF multi-page, a text PDF, a scanned-style PDF, and corrupt and empty files | T2.1 | todo |
+| T3.1 | Fixture generator extended: PNG/JPEG (with EXIF rotation)/WebP/TIFF multi-page, a text PDF, a scanned-style PDF, and corrupt and empty files | T2.1 | done |
 | T3.2 | Image ingest with EXIF orientation; tests for each format | T3.1 | todo |
 | T3.3 | PDF ingest: rendering at `--dpi`, page selection, text-layer extraction (gated on PDFium being present) | T3.1, S1 | todo |
 | T3.4 | Text-layer usability heuristic plus `--ocr auto|always|never`; decision recorded | T3.3 | todo |
@@ -264,3 +264,13 @@ dev machine `scry doctor` reports Ready (CPU, PDFium found, all model files pres
 **M2 exit criteria met:** `scry --help` and `scry doctor` work and are tested, argument
 parsing is tested, and device selection is fully unit-tested. Next: M3, T3.1 (fixture
 generator extended). Per D-14, consider the CI gate job (part of T8.1b) now.
+
+**2026-12-10 — M3 started; T3.1 done.** The user deferred CI (T8.1b) to the end; they may test
+on physical devices instead. Red: 8 new pytest cases failed with `AttributeError: ...
+FIXTURES`. Green: `tools/make_fixtures.py` now has a `FIXTURES` registry (name → bytes
+builder) that drives `main()`. New fixtures: a 120×80 marker picture (red block top-left) as
+PNG, BMP, lossless WebP and an EXIF-orientation-6 JPEG stored rotated; a 3-page TIFF (three
+grey shades); `text-3page.pdf` ("Page n of 3"); `scanned-1page.pdf` (image only, no text
+layer); `corrupt.png`, `truncated.jpg`, `corrupt.pdf`, `empty.png`, `empty.pdf`, `notes.txt`.
+All are deterministic and under 500 KB (largest: scanned PDF, 123 KB). Existing fixtures
+regenerate byte-identically. `.gitattributes` marks webp/tif(f)/bmp/jpeg as binary.
