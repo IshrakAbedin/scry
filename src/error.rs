@@ -56,6 +56,8 @@ pub enum Error {
     Input { path: PathBuf, message: String },
     #[error(transparent)]
     Pdf(#[from] PdfError),
+    #[error("could not write {}: {message}", path.display())]
+    Output { path: PathBuf, message: String },
     #[error("{stage} inference failed: {message}")]
     Inference {
         stage: &'static str,
@@ -71,7 +73,10 @@ impl Error {
                 ExitStatus::MissingResources
             }
             Error::GpuUnavailable { .. } => ExitStatus::GpuUnavailable,
-            Error::Input { .. } | Error::Pdf(_) | Error::Inference { .. } => ExitStatus::Failure,
+            Error::Input { .. }
+            | Error::Output { .. }
+            | Error::Pdf(_)
+            | Error::Inference { .. } => ExitStatus::Failure,
         }
     }
 
@@ -88,7 +93,10 @@ impl Error {
                 Some("Use `--device auto` to fall back to the CPU, or run `scry doctor`.".into())
             }
             Error::Usage(_) => Some("Run `scry --help` for usage.".into()),
-            Error::Input { .. } | Error::Pdf(_) | Error::Inference { .. } => None,
+            Error::Input { .. }
+            | Error::Output { .. }
+            | Error::Pdf(_)
+            | Error::Inference { .. } => None,
         }
     }
 }

@@ -521,3 +521,25 @@ and pages keep the D-15 shape.
 - `serde_json` moved from a dev-dependency to a normal dependency.
 **Open:** figure paths (`content.path`) must be written relative to the output directory
 with `/` separators. T5.6 creates them.
+
+## D-31 — Text output, output names, saved figures (2026-12-10)
+
+**Context:** T5.6 (SPEC §2.4).
+**Decision:**
+- **Text** (`output::text::render`): regions in reading order, without page furniture or
+  figures (D-29), separated by blank lines. Pages are separated by a form feed (U+000C) on
+  its own line, as in `pdftotext`. Tables become tab-separated rows, with `br` as a space.
+  A table the strict reader refuses falls back to tag stripping (`</tr>` ends a line,
+  `</td>`/`</th>` a cell). Formulas are written as their LaTeX.
+- **Output names** (`output::OutputNames`): `<out_dir>/<stem>.<ext>`. Inputs that share a
+  stem, compared case-insensitively because Windows and macOS file systems are, get `-2`,
+  `-3`… in batch order, so runs are deterministic. The figures directory is
+  `<name>_figures`.
+- **Saved figures** (`--save-figures`, `Pipeline::process_file_with_figures`): each figure
+  region (image, header/footer image, seal) is cropped from the page image like recognition
+  crops (D-28) and saved as `<name>_figures/p<page>-r<id>.png`. The region's `path` is that
+  path relative to the output directory, with `/` separators. The directory is created
+  only when there is a figure. Write failures are the new `Error::Output` (exit 1 for the
+  file).
+- The shared HTML-table reader is now `output::markdown::html_table_rows`, which returns plain
+  cell text. Escaping is applied per writer.

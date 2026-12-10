@@ -1,6 +1,7 @@
 //! Orchestration (SPEC §1): page → layout → crops → recognition → assembled `Page`, reporting
 //! progress as `ProgressEvent`s. The pipeline never prints (AGENTS.md §8).
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use image::RgbImage;
@@ -36,6 +37,14 @@ impl Default for PipelineOptions {
             pages: None,
         }
     }
+}
+
+/// Where `--save-figures` puts one input's figure crops: the directory to write into, and
+/// the same directory as written in the output (relative to the output directory, `/`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FigureTarget {
+    pub dir: PathBuf,
+    pub link: String,
 }
 
 /// Turns input files into `Document`s with a layout detector and a recognizer.
@@ -100,9 +109,24 @@ impl<'a> Pipeline<'a> {
     where
         S: ProgressSink + ?Sized,
     {
+        self.process_file_with_figures(file, input, None, sink)
+    }
+
+    /// Like `process_file`, and saves each figure region's crop as
+    /// `<figures.dir>/p<page>-r<id>.png` (`--save-figures`), linking it from the region.
+    pub fn process_file_with_figures<S>(
+        &self,
+        file: usize,
+        input: &InputFile,
+        figures: Option<&FigureTarget>,
+        sink: &S,
+    ) -> Result<Document, Error>
+    where
+        S: ProgressSink + ?Sized,
+    {
         let pages = match input.kind {
-            InputKind::Image => self.image_pages(file, input, sink)?,
-            InputKind::Pdf => self.pdf_pages(file, input, sink)?,
+            InputKind::Image => self.image_pages(file, input, figures, sink)?,
+            InputKind::Pdf => self.pdf_pages(file, input, figures, sink)?,
         };
         Ok(Document {
             input: input.path.clone(),
@@ -120,7 +144,13 @@ impl<'a> Pipeline<'a> {
         }
     }
 
-    fn image_pages<S>(&self, file: usize, input: &InputFile, sink: &S) -> Result<Vec<Page>, Error>
+    fn image_pages<S>(
+        &self,
+        file: usize,
+        input: &InputFile,
+        figures: Option<&FigureTarget>,
+        sink: &S,
+    ) -> Result<Vec<Page>, Error>
     where
         S: ProgressSink + ?Sized,
     {
@@ -135,12 +165,18 @@ impl<'a> Pipeline<'a> {
             let image = step(sink, file, number, Step::Render, || {
                 Ok(std::mem::take(&mut images[index]))
             })?;
-            pages.push(self.ocr_page(file, number, &image, sink)?);
+            pages.push(self.ocr_page(file, number, &image, figures, sink)?);
         }
         Ok(pages)
     }
 
-    fn pdf_pages<S>(&self, file: usize, input: &InputFile, sink: &S) -> Result<Vec<Page>, Error>
+    fn pdf_pages<S>(
+        &self,
+        file: usize,
+        input: &InputFile,
+        figures: Option<&FigureTarget>,
+        sink: &S,
+    ) -> Result<Vec<Page>, Error>
     where
         S: ProgressSink + ?Sized,
     {
@@ -159,7 +195,7 @@ impl<'a> Pipeline<'a> {
             let page = match source {
                 PageSource::Ocr => {
                     let image = step(sink, file, number, Step::Render, || pdf.render(number, dpi))?;
-                    self.ocr_page(file, number, &image, sink)?
+                    self.ocr_page(file, number, &image, figures, sink)?
                 }
                 PageSource::Native => step(sink, file, number, Step::Assemble, || {
                     let (width, height) = pdf.page_size(number, dpi)?;
@@ -177,6 +213,7 @@ impl<'a> Pipeline<'a> {
         file: usize,
         number: u32,
         image: &RgbImage,
+        figures: Option<&FigureTarget>,
         sink: &S,
     ) -> Result<Page, Error>
     where
@@ -221,7 +258,17 @@ impl<'a> Pipeline<'a> {
                     }
                     None => String::new(),
                 };
-                contents.push(content_for(task, output));
+                let mut content = content_for(task, output);
+                if let (Content::Figure { path }, Some(target)) = (&mut content, figures) {
+                    *path = Some(save_figure(
+                        image,
+                        &region.bbox,
+                        target,
+                        number,
+                        region.order,
+                    )?);
+                }
+                contents.push(content);
             }
             Ok(contents)
         })?;
@@ -283,6 +330,27 @@ fn native_page(number: u32, width: u32, height: u32, text: String) -> Page {
         height,
         regions,
     }
+}
+
+/// Save a figure crop as `<target.dir>/p<page>-r<id>.png`; returns its link path.
+fn save_figure(
+    image: &RgbImage,
+    bbox: &BBox,
+    target: &FigureTarget,
+    page: u32,
+    id: u32,
+) -> Result<PathBuf, Error> {
+    let name = format!("p{page}-r{id}.png");
+    let path = target.dir.join(&name);
+    let output_error = |message: String| Error::Output {
+        path: path.clone(),
+        message,
+    };
+    std::fs::create_dir_all(&target.dir).map_err(|e| output_error(e.to_string()))?;
+    crop(image, bbox)
+        .save_with_format(&path, image::ImageFormat::Png)
+        .map_err(|e| output_error(e.to_string()))?;
+    Ok(PathBuf::from(format!("{}/{name}", target.link)))
 }
 
 /// The crop for a box: whole pixels covering it, at least 1x1, inside the image.

@@ -1,0 +1,20 @@
+---
+source: tests/output_text.rs
+expression: render(&doc)
+---
+Annual Report
+
+Revenue grew.
+Costs fell.
+
+E = mc^2
+
+Q	N
+Q1	a b
+
+merged
+x	y
+
+Year | Value
+
+Second page.

@@ -74,7 +74,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | done |
 | T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | done |
 | T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | done |
-| T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | todo |
+| T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | in progress |
 | T5.7 | Gated end-to-end parity test against the Python reference pipeline (edit distance ≤ 0.02) | T4.4, T5.2, T5.4 | todo |
 
 ## M6 — Terminal UI
@@ -374,3 +374,15 @@ and an empty page.
 through serde, a `/` input path, run metadata (models with 40-char revisions, device
 strings, elapsed_ms), and `docs/output-schema.md` mentioning every emitted key and the
 current version.
+
+**2026-12-10 — T5.6 part 1 (D-31).** Red: `E0432` for `scry::output::{text, Format,
+OutputNames}` and `scry::pipeline::FigureTarget`. Green: 7 tests:
+- a reviewed text snapshot (furniture and figures left out, tab tables, merged-table
+  fallback, form-feed page break) and an empty document;
+- format extensions;
+- stem-based names with case-insensitive `-2` suffixes, including non-ASCII names;
+- figure crops saved and linked (the crop is the red marker block; seals included);
+- no figures directory without figures.
+
+Part 2 (still to do) wires the run into the CLI: stdout versus `-o`, writing files, and
+exit codes.

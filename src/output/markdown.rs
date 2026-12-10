@@ -113,7 +113,14 @@ fn region_block(page: &Page, region: &Region) -> Option<String> {
 /// into a pipe table whose first row is the header. Returns `None` for anything else
 /// (merged cells, nested tables, unknown tags, text outside cells), so the caller keeps HTML.
 pub fn html_table_to_markdown(html: &str) -> Option<String> {
-    let rows = parse_table(html.trim())?;
+    let rows: Vec<Vec<String>> = html_table_rows(html)?
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|cell| cell.replace('\n', "<br>").replace('|', "\\|"))
+                .collect()
+        })
+        .collect();
     let columns = rows.iter().map(Vec::len).max().filter(|&n| n > 0)?;
     let line = |cells: &[String]| {
         let mut padded: Vec<&str> = cells.iter().map(String::as_str).collect();
@@ -125,7 +132,10 @@ pub fn html_table_to_markdown(html: &str) -> Option<String> {
     Some(lines.join("\n"))
 }
 
-fn parse_table(html: &str) -> Option<Vec<Vec<String>>> {
+/// The cells of a simple HTML table, row by row, as plain text (`br` becomes `\n`). `None`
+/// for merged cells, nested tables, unknown tags or text outside cells.
+pub fn html_table_rows(html: &str) -> Option<Vec<Vec<String>>> {
+    let html = html.trim();
     if !html.starts_with("<table") {
         return None;
     }
@@ -190,6 +200,5 @@ fn cell_text(raw: &str) -> String {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
-        .join("<br>")
-        .replace('|', "\\|")
+        .join("\n")
 }
