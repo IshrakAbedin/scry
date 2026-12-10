@@ -217,3 +217,19 @@ capability ≥ 8.0 rule (D-12).
 4. Only Windows x86_64 has been exercised. Linux and macOS first build in CI (T8.1b); consider
    moving T8.1b's gate-only CI job earlier, right after M2.
 **Next:** M2 (core skeleton, no models), starting with T2.1, once the user approves.
+
+## D-15 — Domain types and their JSON shape (2026-12-10)
+
+**Context:** T2.1. The JSON writer (T5.5) and every later stage share these types.
+**Decision:** `scry::document` holds `Document { input, pages }`,
+`Page { number (1-based), width, height, regions }` and
+`Region { id, class, bbox, polygon?, score, order (1-based), source, content }`.
+`RegionClass` is the 25-label PP-DocLayoutV4 set, serialised as the model's own label strings.
+`Content` is internally tagged (`{"kind": "text" | "table" | "formula" | "chart" | "figure",
+...}`): tables carry HTML, formulas carry LaTeX, figures an optional saved-crop path.
+`Source` is `ocr` or `native`. `BBox` serialises as `[x1, y1, x2, y2]`. `BBox::new` accepts
+corners in any order, but deserialisation rejects inverted boxes. Coordinates and scores are
+`f64`, so values round-trip through JSON exactly (an `f32` widens to a different `f64`).
+New major dependency: `serde` (derive), the standard for this.
+**Consequences:** Run metadata (model versions, devices, timings) and `schema_version` are
+added in T5.5 together with `docs/output-schema.md`.

@@ -2246,6 +2246,7 @@ dependencies = [
  "oar-ocr-vl",
  "pdfium-render",
  "predicates",
+ "serde",
  "serde_json",
  "sha2",
  "tar",
