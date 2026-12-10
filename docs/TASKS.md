@@ -72,7 +72,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T5.1 | `trait Recognizer` plus a fake; mapping from region class to task prompt | T2.1 | done |
 | T5.2 | `oar-ocr-vl` recognizer adapter (greedy decoding); gated test on crops | S3, T5.1 | done |
 | T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | done |
-| T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | todo |
+| T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | done |
 | T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | todo |
 | T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | todo |
 | T5.7 | Gated end-to-end parity test against the Python reference pipeline (edit distance ≤ 0.02) | T4.4, T5.2, T5.4 | todo |
@@ -362,3 +362,9 @@ tests with fakes:
 - Scanned PDFs and `--ocr always` going through the models.
 - `--ocr never` on a scan giving an empty page.
 - Layout, recognize, corrupt-file and no-pages errors.
+
+**2026-12-10 — T5.4 done (D-29).** Red: `E0433 cannot find output in scry`. Green: 5 unit
+tests (simple table to pipe table; th, entities and ragged rows; merged cells, nesting, junk
+and empty tables kept as HTML; a single page without markers; an empty document) and 1
+reviewed `insta` snapshot covering every content kind, furniture filtering, a native page
+and an empty page.

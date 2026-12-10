@@ -478,3 +478,27 @@ the DPI (200) and the page ranges.
 - Region `id` equals `order` for now (1..n per page).
 - PDFs use the process-wide `pdfium::shared()` binding (D-21). A release-mode test that
   sends PDFs through the pipeline must call `pdfium::shared_from_dir` first.
+
+## D-29 — Markdown output (2026-12-10)
+
+**Context:** T5.4 (SPEC §2.4).
+**Decision:** `output::markdown::render(&Document)` writes regions in reading order, as
+blocks separated by blank lines, ending with exactly one `\n` (empty documents give an empty
+string).
+- `doc_title` becomes `# …`, `paragraph_title` becomes `## …` (each on one line). Other text
+  classes become paragraphs, with `\r\n`/`\r` normalised, trailing spaces removed and the
+  model's line breaks kept.
+- A formula region of class `inline_formula` becomes `$…$`; other formulas become
+  `$$\n…\n$$`.
+- Tables: `html_table_to_markdown` is a deliberately strict reader. It accepts
+  `table/thead/tbody/tfoot/tr/td/th/br`, the first row becomes the header, short rows are
+  padded, entities are decoded, `|` is escaped and `br` becomes `<br>`. Anything else
+  (`rowspan`/`colspan`, nested tables, unknown tags, stray text) keeps the HTML, as the spec
+  asks for merged cells.
+- Charts keep the model's text as is.
+- Figures with a saved crop become `![label](path)` with `/` separators. Without one they
+  become `<!-- label: page N, region R, bbox [x1, y1, x2, y2] -->`, which is invisible when
+  rendered but still tells tools where the figure is.
+- **Page furniture** (`header`, `footer`, `number`, `header_image`, `footer_image`) is left
+  out of Markdown, in the spirit of the official pipeline's Markdown export. JSON keeps it.
+- Multi-page documents start each page with `<!-- page N -->`; single pages have no marker.

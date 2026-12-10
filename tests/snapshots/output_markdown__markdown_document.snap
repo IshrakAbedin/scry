@@ -1,0 +1,42 @@
+---
+source: tests/output_markdown.rs
+expression: render(&sample())
+---
+<!-- page 1 -->
+
+# Annual Report
+
+## 1. Results
+
+Revenue grew.
+Costs fell.
+
+$$
+E = mc^2
+$$
+
+$x_1$
+
+| Q | N |
+| --- | --- |
+| Q1 | 3 |
+
+<table><tr><td colspan="2">merged</td></tr></table>
+
+<!-- image: page 1, region 9, bbox [10, 180, 500, 195] -->
+
+Figure 1: Growth
+
+Year | Value
+2024 | 3
+
+![image](report_figures/p1-r12.png)
+
+¹ Unaudited.
+
+<!-- page 2 -->
+
+Native text layer.
+Second line.
+
+<!-- page 3 -->
