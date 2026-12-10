@@ -28,8 +28,8 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | S1 | **PDFium:** add `pdfium-render`; choose static linking, or a pinned prebuilt library fetched by `build.rs` (sha256-checked, cached in `.cache/native/`, copied next to the binary), and verify the choice on each target where possible; render page 1 of a generated fixture PDF to RGB; extract its text layer. Gated test. Fixture PDF made by `tools/make_fixtures.py` | M0 | todo |
-| S2 🔽 | **Layout ONNX:** `tools/export_layout_onnx.py` exports PP-DocLayoutV3 to `models/pp-doclayoutv3.onnx` (watch for float64 sin/cos in the position embedding; fold it to a constant if needed); `tools/reference_layout.py` dumps reference boxes for the fixtures as JSON; Rust `ort` runs the ONNX model on CPU and matches the reference. Settle `ort` linking per AGENTS §8a: static (default `download-binaries`) for CPU, plus bundled provider dylibs (`copy-dylibs`) for CUDA; never system ORT or `load-dynamic` with a user path. Confirm that downloads land in `.cache/ort/`. Define the per-target EP feature matrix (Linux/Windows: cuda; macOS: coreml; Windows DirectML evaluated) and check for feature conflicts with `oar-ocr` | M0 | todo |
-| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.6** weights with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.6 does not load, record why and evaluate alternatives (patching, or a llama.cpp GGUF backend) | M0 | todo |
+| S2 🔽 | **Layout ONNX:** `tools/export_layout_onnx.py` exports PP-DocLayoutV3 to `models/pp-doclayoutv3.onnx` (watch for float64 sin/cos in the position embedding; fold it to a constant if needed); `tools/reference_layout.py` dumps reference boxes for the fixtures as JSON; Rust `ort` runs the ONNX model on CPU and matches the reference. Settle `ort` linking per AGENTS §8a: static (default `download-binaries`) for CPU, plus bundled provider dylibs (`copy-dylibs`) for CUDA; never system ORT or `load-dynamic` with a user path. Confirm that downloads land in `.cache/ort/`. Define the per-target EP feature matrix (Linux/Windows: cuda; macOS: coreml; Windows DirectML evaluated) and check for feature conflicts with `oar-ocr` | M0 | blocked: waiting for models/pp-doclayoutv3-src/ |
+| S3 🔽 | **Recognizer:** load PaddleOCR-VL-**1.6** weights with `oar-ocr-vl` on CPU; OCR one text crop and one table crop; compare against the Python reference output. If 1.6 does not load, record why and evaluate alternatives (patching, or a llama.cpp GGUF backend) | M0 | blocked: waiting for models/paddleocr-vl-1.6/ |
 | S4 | **GPU build portability:** build with the platform accelerator features (ORT EP + Candle CUDA/Metal); verify that (a) on an accelerated machine both stages use it, (b) the same binary, with its bundled libs, starts and runs on CPU when the CUDA driver/runtime is absent (simulate by hiding the libraries if no second machine is available), and (c) the binary is relocatable: copying the binary and its bundled libs to another folder still works. Record the result | S2, S3 | todo |
 | S5 | Spike review: summarise findings and propose any SPEC changes. **Stop for the user's approval** | S1–S4 | todo |
 
@@ -141,3 +141,12 @@ clippy, cargo test, the gated model tests (when `SCRY_MODEL_TESTS=1`) and pytest
 exited non-zero each time: fmt 1/1, clippy 101/101, cargo test 101/101, pytest 1/1 (sh/ps1).
 The git executable bit is now set on `scripts/check.sh` and `scripts/uv.sh`, so they run
 directly on Linux/macOS. Next: S1 (PDFium spike).
+
+**2026-12-10 — S2/S3 blocked on user downloads.** Requested:
+`PaddlePaddle/PaddleOCR-VL-1.6` (all files, ~1.93 GB) → `models/paddleocr-vl-1.6/`;
+`PaddlePaddle/PP-DocLayoutV3_safetensors` (all files, ~133 MB) → `models/pp-doclayoutv3-src/`.
+Sizes and sha256 values recorded in `models/manifest.toml`. Finding to raise at S5:
+`oar-ocr-vl` 0.11.2 (2026-12-03) supports PaddleOCR-VL v1/1.5/1.6/1.8 and loads
+PP-DocLayoutV2/V3/V4 natively in Candle (chosen by the checkpoint's `model_type`). Its default is
+PaddleOCR-VL-1.8 + PP-DocLayoutV4. This might make the ONNX layout export unnecessary.
+SPEC unchanged pending user decision.

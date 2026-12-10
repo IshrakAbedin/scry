@@ -7,8 +7,8 @@ Expected layout (exact files and checksums go in `manifest.toml` once spikes S2/
 
 ```
 models/
-  paddleocr-vl-1.6/          # HF: PaddlePaddle/PaddleOCR-VL-1.6 (safetensors, tokenizer, configs)
-  pp-doclayoutv3-src/        # HF: PaddlePaddle/PP-DocLayoutV3_safetensors (input to ONNX export)
+  paddleocr-vl-1.6/          # HF: PaddlePaddle/PaddleOCR-VL-1.6 (all repo files, ~1.93 GB)
+  pp-doclayoutv3-src/        # HF: PaddlePaddle/PP-DocLayoutV3_safetensors (all repo files, ~133 MB; input to ONNX export)
   pp-doclayoutv3.onnx        # generated: scripts/uv.sh run python tools/export_layout_onnx.py
 ```
 

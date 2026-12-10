@@ -1,0 +1,28 @@
+# Model files scry expects, relative to the models directory.
+# Sizes and sha256 come from the Hugging Face tree API (lfs.oid) on 2026-12-10.
+# Small non-LFS files (configs, tokenizer_config.json, ...) have no sha256 here; S2/S3 decide
+# whether they need pinning.
+
+[[file]]
+path = "paddleocr-vl-1.6/model.safetensors"
+source = "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6"
+size = 1917255968
+sha256 = "85a479d506a11e724e7285d395c551be69f41dbc16b6342d3cacfb189aed71db"
+
+[[file]]
+path = "paddleocr-vl-1.6/tokenizer.json"
+source = "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6"
+size = 11189060
+sha256 = "c8a215a59183d0d0781adc33bacd3ce6162716f7fd568fb30234a74d69803a7d"
+
+[[file]]
+path = "paddleocr-vl-1.6/tokenizer.model"
+source = "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6"
+size = 1614363
+sha256 = "34ef7db83df785924fb83d7b887b6e822a031c56e15cff40aaf9b982988180df"
+
+[[file]]
+path = "pp-doclayoutv3-src/model.safetensors"
+source = "https://huggingface.co/PaddlePaddle/PP-DocLayoutV3_safetensors"
+size = 133270468
+sha256 = "5ea422c6cc5fe759a47e1357c35639b58173508e025a3131cbe4b6ac59e2b85e"
