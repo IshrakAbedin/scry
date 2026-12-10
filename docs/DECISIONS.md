@@ -451,3 +451,30 @@ post-processing (edit distance 0.0 for both text and table), and the table is HT
 load takes about 26 s and each crop 12–14 s on CPU in a release build. `tests/recognize_spike.rs`
 was superseded by `tests/recognize_backend.rs`. Shared test helpers moved to
 `tests/common/mod.rs`.
+
+## D-28 — Pipeline orchestration (2026-12-10)
+
+**Context:** T5.3 (SPEC §1).
+**Decision:** `pipeline::Pipeline::new(&dyn LayoutDetector, &dyn Recognizer, PipelineOptions)`
+has `process_file(index, &InputFile, sink) -> Result<Document, Error>`, which fits the
+`run_batch` closure (D-23). `PipelineOptions` holds the layout threshold (0.3), `OcrMode`,
+the DPI (200) and the page ranges.
+- **Page selection applies to every input:** PDF pages and TIFF frames. A single image is
+  page 1, so `--pages 2` on a PNG is "selects no pages", a per-file error.
+- **Image pages:** decoding happens before `FileStarted`, because the page count is needed
+  for it. `Render` then covers taking the page out of the decoded file. Then come Layout
+  (`to_layout_regions`), `LayoutFound`, Recognize (one `RegionRecognized` per recognised
+  region; figures are not counted and never reach the recognizer) and Assemble.
+- **PDF pages:** with `--ocr auto|never`, a `TextLayer` step measures the page and `choose`
+  decides (D-22). `--ocr always` skips that step. OCR pages are rendered at `--dpi` and go
+  through the image path.
+- **Native pages:** one `text` region covering the whole page (pixel size from
+  `PdfFile::page_size` at `--dpi`, without rendering), with `source: native`, score 1 and
+  the raw text-layer string. An empty text layer gives a page with no regions. Splitting the
+  text layer into paragraphs or lines (with PDFium character boxes) is a later refinement.
+- **Crops:** whole pixels covering the box (floor of the start, ceiling of the end), at least
+  1×1, inside the image. There is no padding yet; T5.7 parity will show whether the official
+  pipeline's crop padding matters.
+- Region `id` equals `order` for now (1..n per page).
+- PDFs use the process-wide `pdfium::shared()` binding (D-21). A release-mode test that
+  sends PDFs through the pipeline must call `pdfium::shared_from_dir` first.

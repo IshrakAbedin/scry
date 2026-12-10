@@ -71,7 +71,7 @@ has been written outside the repo, apart from the cargo registry cache.
 |---|---|---|---|
 | T5.1 | `trait Recognizer` plus a fake; mapping from region class to task prompt | T2.1 | done |
 | T5.2 | `oar-ocr-vl` recognizer adapter (greedy decoding); gated test on crops | S3, T5.1 | done |
-| T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | todo |
+| T5.3 | Pipeline orchestration that emits `ProgressEvent`s; end-to-end tests with fake detector and recognizer | T4.1, T5.1, T2.6 | done |
 | T5.4 | Markdown writer (tables, formulas, figure placeholders); snapshot tests | T5.3 | todo |
 | T5.5 | JSON writer plus `docs/output-schema.md` (`schema_version`); snapshot tests | T5.3 | todo |
 | T5.6 | Text writer; stdout vs `-o` directory behaviour; `--save-figures` | T5.4 | todo |
@@ -350,3 +350,15 @@ the failing fake giving a recognize-stage error, and `Send + Sync`.
 Green: 4 non-gated tests (edit-distance helper; our prompts equal oar's; the 4096 limit;
 an empty models dir gives exit 4) and 1 gated test (text and table crops through the
 production adapter: edit distance 0.0; table output is HTML). The spike test was superseded.
+
+**2026-12-10 — T5.3 done (D-28).** Red: `E0432 unresolved import scry::pipeline`. Green: 8
+tests with fakes:
+- An image page through layout, crop and recognition (ids and orders, outward pixel crops,
+  figures never recognised).
+- Table, formula and chart tasks.
+- The exact event sequence.
+- TIFF page selection.
+- The native text-layer path on text-3page.pdf (1700×2200 at 200 dpi; one native region).
+- Scanned PDFs and `--ocr always` going through the models.
+- `--ocr never` on a scan giving an empty page.
+- Layout, recognize, corrupt-file and no-pages errors.

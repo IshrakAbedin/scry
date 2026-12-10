@@ -81,6 +81,16 @@ impl<'a> PdfFile<'a> {
         Ok(image.into_rgb8())
     }
 
+    /// The pixel size page `number` would have if rendered at `dpi`, without rendering it.
+    pub fn page_size(&self, number: u32, dpi: u32) -> Result<(u32, u32), Error> {
+        let page = self.page(number)?;
+        let scale = dpi as f32 / 72.0;
+        // Page sizes are small positive point values; the product fits u32 easily.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let px = |points: f32| (points * scale).round().max(1.0) as u32;
+        Ok((px(page.width().value), px(page.height().value)))
+    }
+
     /// The text layer of the 1-based page `number` (empty for scanned pages).
     pub fn text(&self, number: u32) -> Result<String, Error> {
         let page = self.page(number)?;
