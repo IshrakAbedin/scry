@@ -72,7 +72,8 @@ Rules:
   - **Snapshot tests** for terminal output and Markdown/JSON output use `insta`. Review new
     snapshots deliberately. Never bulk-accept them without reading them.
   - **Model tests** need real weights. Gate them with `#[ignore]` **and** the env var
-    `SCRY_MODEL_TESTS=1`. Run them with `SCRY_MODEL_TESTS=1 cargo test -- --ignored`.
+    `SCRY_MODEL_TESTS=1`. Run them with `SCRY_MODEL_TESTS=1 cargo test --release -- --ignored` (release: Candle
+    is far too slow in debug builds).
   - **GPU tests** are also gated, with `SCRY_GPU_TESTS=1`.
 - Fixtures live in `tests/fixtures/`, are small (each file under 500 KB), and are produced
   by scripts in `tools/` so they can be regenerated. Commit both the script and the output.
@@ -90,7 +91,7 @@ cargo test --all-targets
 When the task touched model code and the weights are present, also run:
 
 ```bash
-SCRY_MODEL_TESTS=1 cargo test -- --ignored
+SCRY_MODEL_TESTS=1 cargo test --release -- --ignored
 ```
 
 When `tools/` changed, also run `scripts/uv.sh run pytest tools/tests` (once that test

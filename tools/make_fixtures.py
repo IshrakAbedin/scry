@@ -63,8 +63,86 @@ def write_text_pdf(path: Path) -> Path:
     return path
 
 
+LAYOUT_PAGE_NAME = "layout-page.png"
+# US Letter at 100 dpi.
+LAYOUT_PAGE_SIZE = (850, 1100)
+_PARAGRAPH_WORDS = (
+    "the quick brown fox jumps over a lazy dog while scry reads every page of the "
+    "document and turns layout regions into structured text in reading order"
+).split()
+
+
+def _paragraph_lines(seed: int, count: int, width_chars: int) -> list[str]:
+    """Deterministic pseudo-text: rotate a fixed word list (no RNG)."""
+    words = _PARAGRAPH_WORDS[seed:] + _PARAGRAPH_WORDS[:seed]
+    lines, line, i = [], "", 0
+    while len(lines) < count:
+        word = words[i % len(words)]
+        i += 1
+        if len(line) + len(word) + 1 > width_chars:
+            lines.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    lines[0] = lines[0].capitalize()
+    lines[-1] = lines[-1] + "."
+    return lines
+
+
+def build_layout_page():
+    """A synthetic one-column page: title, heading, paragraphs, a ruled table, page number."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", LAYOUT_PAGE_SIZE, "white")
+    draw = ImageDraw.Draw(img)
+    title_font = ImageFont.load_default(size=34)
+    heading_font = ImageFont.load_default(size=22)
+    body_font = ImageFont.load_default(size=16)
+    left = 80
+
+    draw.text((left, 70), "Quarterly Report on Document Parsing", font=title_font, fill="black")
+    y = 150
+    for seed in (0, 7):
+        for line in _paragraph_lines(seed, 6, 82):
+            draw.text((left, y), line, font=body_font, fill="black")
+            y += 24
+        y += 22
+
+    draw.text((left, y), "1. Results by quarter", font=heading_font, fill="black")
+    y += 46
+
+    rows = [("Quarter", "Pages", "Accuracy", "Seconds")] + [
+        (f"Q{q}", str(1200 + 150 * q), f"{96 + q * 0.5:.1f}%", f"{3.2 - 0.3 * q:.1f}")
+        for q in range(1, 5)
+    ]
+    col_w, row_h = 170, 36
+    for r, row in enumerate(rows):
+        for c, cell in enumerate(row):
+            x0, y0 = left + c * col_w, y + r * row_h
+            draw.rectangle([x0, y0, x0 + col_w, y0 + row_h], outline="black", width=1)
+            draw.text((x0 + 12, y0 + 9), cell, font=body_font, fill="black")
+    y += len(rows) * row_h + 40
+
+    for line in _paragraph_lines(3, 5, 82):
+        draw.text((left, y), line, font=body_font, fill="black")
+        y += 24
+
+    draw.text((LAYOUT_PAGE_SIZE[0] // 2 - 6, 1040), "1", font=body_font, fill="black")
+    return img
+
+
+def write_layout_page_png(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # optimize=False and no metadata keep the bytes deterministic.
+    build_layout_page().save(path, format="PNG", optimize=False)
+    return path
+
+
 def main() -> None:
-    written = [write_text_pdf(FIXTURES_DIR / TEXT_PDF_NAME)]
+    written = [
+        write_text_pdf(FIXTURES_DIR / TEXT_PDF_NAME),
+        write_layout_page_png(FIXTURES_DIR / LAYOUT_PAGE_NAME),
+    ]
     for path in written:
         print(f"wrote {path.relative_to(REPO_ROOT).as_posix()} ({path.stat().st_size} bytes)")
 

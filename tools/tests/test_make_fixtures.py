@@ -41,3 +41,16 @@ def test_text_pdf_contains_expected_phrase(tmp_path: Path) -> None:
     mf = _load()
     data = mf.write_text_pdf(tmp_path / "t.pdf").read_bytes()
     assert mf.TEXT_PDF_PHRASE.encode() in data
+
+
+def test_layout_page_png_is_small_deterministic_rgb(tmp_path: Path) -> None:
+    from PIL import Image
+
+    mf = _load()
+    a = mf.write_layout_page_png(tmp_path / "a.png")
+    b = mf.write_layout_page_png(tmp_path / "b.png")
+    assert a.read_bytes() == b.read_bytes()
+    assert a.stat().st_size < 500 * 1024
+    with Image.open(a) as img:
+        assert img.mode == "RGB"
+        assert img.size == (mf.LAYOUT_PAGE_SIZE)

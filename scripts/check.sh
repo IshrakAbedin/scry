@@ -12,7 +12,7 @@ step cargo fmt --all -- --check
 step cargo clippy --all-targets --all-features -- -D warnings
 step cargo test --all-targets
 if [[ "${SCRY_MODEL_TESTS:-}" == "1" ]]; then
-  step cargo test -- --ignored
+  step cargo test --release -- --ignored
 fi
 if [[ -d tools/tests ]]; then
   step scripts/uv.sh run pytest tools/tests

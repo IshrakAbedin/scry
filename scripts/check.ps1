@@ -15,7 +15,7 @@ try {
     Invoke-Step cargo @("clippy", "--all-targets", "--all-features", "--", "-D", "warnings")
     Invoke-Step cargo @("test", "--all-targets")
     if ($env:SCRY_MODEL_TESTS -eq "1") {
-        Invoke-Step cargo @("test", "--", "--ignored")
+        Invoke-Step cargo @("test", "--release", "--", "--ignored")
     }
     if (Test-Path "tools/tests") {
         Invoke-Step (Join-Path $RepoRoot "scripts/uv.ps1") @("run", "pytest", "tools/tests")

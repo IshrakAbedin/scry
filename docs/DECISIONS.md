@@ -121,3 +121,24 @@ dropped. S4 must confirm that a `cuda` build still starts on machines without CU
 on how Candle/cudarc loads CUDA) and that `candle-flash-attn` (compute capability ≥ 8.0)
 does not stop older GPUs from running. We depend on one community crate for both models, and
 the traits keep it swappable.
+
+## D-10 — S2 result: native PP-DocLayoutV4 is at parity; model tests run in release (2026-12-10)
+
+**Context:** Spike S2 (D-9). Parity reference: `tools/reference_layout.py` runs the official
+`transformers` implementation (`PPDocLayoutV4ForObjectDetection`, transformers 5.27 + torch
+2.15 CPU; torchvision and scipy are needed by its image processor and post-processing).
+**Finding:** On `tests/fixtures/layout-page.png` (synthetic page: title, 3 text blocks, heading,
+ruled table, page number), `oar-ocr-vl` 0.11.2 `PpDocLayoutV4` on CPU returns the same 8
+regions, classes and reading order as the reference, with boxes equal to within 0.01 px and
+scores to 1e-4. Inference takes about 2.7 s per page (release, CPU, Windows x86_64).
+Comparison rules: threshold 0.3, and a region at score ≥ 0.4 must match a same-class region
+with IoU ≥ 0.95 on the other side. The score margin keeps borderline duplicates (the title is
+also `doc_title` at 0.35) from making the test flaky. Both sides compare raw detector output
+(`LayoutPostprocessOptions::default()`, no NMS or containment filtering). The PaddleX-style
+filtering that oar-ocr-vl uses by default for V4 is a pipeline choice, decided in T4.3.
+**Decision:** Model tests run with `cargo test --release -- --ignored` (check scripts and
+AGENTS.md updated), because Candle in debug builds is impractically slow. `oar-ocr-vl` and
+`serde_json` are dev-dependencies for now; T4.4 promotes `oar-ocr-vl` when the production
+`LayoutDetector` wraps it.
+**Go/no-go:** **GO**, CPU on Windows x86_64. GPU (CUDA/Metal) and the other targets are covered
+by S4.

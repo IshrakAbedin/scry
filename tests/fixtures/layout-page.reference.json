@@ -1,0 +1,99 @@
+{
+  "model": "pp-doclayoutv4",
+  "threshold": 0.3,
+  "image": {
+    "file": "layout-page.png",
+    "width": 850,
+    "height": 1100
+  },
+  "regions": [
+    {
+      "order": 1,
+      "label": "paragraph_title",
+      "score": 0.8296,
+      "bbox": [
+        76.65,
+        73.9,
+        674.21,
+        110.66
+      ]
+    },
+    {
+      "order": 2,
+      "label": "doc_title",
+      "score": 0.3458,
+      "bbox": [
+        76.65,
+        73.9,
+        674.21,
+        110.66
+      ]
+    },
+    {
+      "order": 3,
+      "label": "text",
+      "score": 0.9944,
+      "bbox": [
+        74.17,
+        150.38,
+        686.67,
+        292.87
+      ]
+    },
+    {
+      "order": 4,
+      "label": "text",
+      "score": 0.9875,
+      "bbox": [
+        74.4,
+        315.57,
+        688.02,
+        459.67
+      ]
+    },
+    {
+      "order": 5,
+      "label": "paragraph_title",
+      "score": 0.8848,
+      "bbox": [
+        78.87,
+        484.91,
+        288.4,
+        509.32
+      ]
+    },
+    {
+      "order": 6,
+      "label": "table",
+      "score": 0.9886,
+      "bbox": [
+        78.06,
+        525.5,
+        761.61,
+        709.74
+      ]
+    },
+    {
+      "order": 7,
+      "label": "text",
+      "score": 0.9896,
+      "bbox": [
+        74.71,
+        748.22,
+        686.91,
+        866.87
+      ]
+    },
+    {
+      "order": 8,
+      "label": "number",
+      "score": 0.9735,
+      "bbox": [
+        417.11,
+        1041.9,
+        429.31,
+        1057.94
+      ]
+    }
+  ]
+}
