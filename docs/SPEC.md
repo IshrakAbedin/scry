@@ -204,7 +204,7 @@ Exact files, sizes and checksums are recorded in `models/manifest.toml` once the
 - **Not bundled:** the GPU driver and the CUDA/cuDNN runtime. Their absence means CPU
   fallback, and `scry doctor` explains it.
 - **Release package layout** (`scripts/release.{sh,ps1}`, D-42): `scry[.exe]` + the
-  bundled PDFium library + `LICENSES/` (PDFium license, generated list of third-party
+  bundled PDFium library + `LICENSE` (MIT) + `LICENSES/` (PDFium license, generated list of third-party
   crates, model notice) + `models/README.md` + `README.md`. Models are not included. Each
   package is smoke-tested from a fresh folder. CI builds it on every target
   (`.github/workflows/ci.yml`, D-43).

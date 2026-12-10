@@ -141,5 +141,6 @@ step. CI is in `.github/workflows/ci.yml`.
 
 ## License
 
-Third-party notices are in each package's `LICENSES/` folder. scry's own license is not yet
-chosen.
+scry is released under the MIT License: see `LICENSE`. Copyright (c) 2026 Mohammad Ishrak
+Abedin. Third-party notices (PDFium, Rust crates, model weights) are in each package's
+`LICENSES/` folder.

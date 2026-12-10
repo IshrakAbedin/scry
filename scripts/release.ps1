@@ -5,7 +5,7 @@
 #
 # Builds with the `dist` profile (LTO, stripped) and assembles
 #   dist/scry[-cuda]-<version>-<target>/
-#     scry[.exe]  bundled PDFium library  LICENSES/  models/README.md  README.md
+#     scry[.exe]  bundled PDFium library  LICENSE  LICENSES/  models/README.md  README.md
 # plus a .zip of it. Then copies the package to a fresh temporary folder (with spaces and
 # non-ASCII characters in its path) and checks that the copy runs: `--version`, `doctor`
 # (exit 4 without models, PDFium found) and a text-layer PDF.
@@ -57,6 +57,7 @@ try {
         (Join-Path $pkg "LICENSES/THIRD-PARTY-CRATES.md"), "--filter-platform", $target) + $features)
     Copy-Item packaging/MODELS-NOTICE.md (Join-Path $pkg "LICENSES/MODELS.md")
     Copy-Item models/README.md (Join-Path $pkg "models/README.md")
+    Copy-Item LICENSE (Join-Path $pkg "LICENSE")
     if (Test-Path README.md) { Copy-Item README.md (Join-Path $pkg "README.md") }
     $zip = "$pkg.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }

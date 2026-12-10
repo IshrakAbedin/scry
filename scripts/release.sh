@@ -6,7 +6,7 @@
 #
 # Builds with the `dist` profile (LTO, stripped) and assembles
 #   dist/scry[-cuda]-<version>-<target>/
-#     scry[.exe]  bundled PDFium library  LICENSES/  models/README.md  README.md
+#     scry[.exe]  bundled PDFium library  LICENSE  LICENSES/  models/README.md  README.md
 # plus a .tar.gz of it. Then copies the package to a fresh temporary folder (with spaces and
 # non-ASCII characters in its path) and checks that the copy runs: `--version`, `doctor`
 # (exit 4 without models, PDFium found) and a text-layer PDF.
@@ -63,6 +63,7 @@ scripts/uv.sh run python tools/third_party.py "$pkg/LICENSES/THIRD-PARTY-CRATES.
   --filter-platform "$target" ${features[@]+"${features[@]}"}
 cp packaging/MODELS-NOTICE.md "$pkg/LICENSES/MODELS.md"
 cp models/README.md "$pkg/models/README.md"
+cp LICENSE "$pkg/LICENSE"
 if [[ -f README.md ]]; then cp README.md "$pkg/README.md"; fi
 tar -czf "$pkg.tar.gz" -C dist "$(basename "$pkg")"
 echo "    $pkg.tar.gz"

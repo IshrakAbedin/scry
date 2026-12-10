@@ -903,3 +903,11 @@ The user approved the two-package direction on 2026-12-10.
 - Metal on real hardware;
 - a license for scry itself;
 - the v0.1.0 tag, only on request.
+
+## D-45 — License: MIT (2026-12-10)
+
+**Decision (user):** scry is released under the MIT License, copyright (c) 2026 Mohammad
+Ishrak Abedin. The repository has a `LICENSE` file, and `Cargo.toml` has `license = "MIT"`
+(plus `authors` and `description`). The README states it. Release packages include
+`LICENSE` at their root, next to the third-party `LICENSES/` folder. This closes the open
+point in D-42 and D-44.

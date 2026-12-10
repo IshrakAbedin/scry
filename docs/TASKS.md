@@ -559,3 +559,7 @@ Remaining, all GPU work for the user:
 
 Also needed before publishing: choose scry's license, and tag v0.1.0 only on request.
 CI is committed but not run (pushing is up to the user).
+
+**2026-12-10 — License (D-45).** The user chose MIT, in Mohammad Ishrak Abedin's name. The
+LICENSE file, Cargo metadata, README and SPEC are updated, and the release scripts ship
+`LICENSE`. Afterwards, `v0.1.0` was tagged at the user's request.
