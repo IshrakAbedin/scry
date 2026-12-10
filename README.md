@@ -8,7 +8,7 @@ text.
 
 ```console
 $ scry scan.png -o out/
-scry 0.1.0 · CPU
+scry 0.1.1 · CPU
   PP-DocLayoutV4 129c3f7 · PaddleOCR-VL-1.8 104b2c0
 ✓ scan.png · 1 page, 7 regions → out/scan.md · 1m 35s
 ```
