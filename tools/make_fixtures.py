@@ -150,6 +150,46 @@ def write_layout_page_png(path: Path) -> Path:
     return path
 
 
+# A text page with one photo-like picture (D-48), for `--save-figures` model tests.
+FIGURE_PAGE_NAME = "figure-page.png"
+# The picture: [left, top, right, bottom).
+FIGURE_BOX = (145, 330, 705, 722)
+
+
+def build_figure_page():
+    """Title, a paragraph, a gradient "landscape" picture, its caption, a closing paragraph."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", LAYOUT_PAGE_SIZE, "white")
+    draw = ImageDraw.Draw(img)
+    title_font = ImageFont.load_default(size=34)
+    body_font = ImageFont.load_default(size=18)
+    left = 80
+
+    draw.text((left, 80), "Annual Field Report", font=title_font, fill="black")
+    y = 160
+    for line in _paragraph_lines(2, 5, 74):
+        draw.text((left, y), line, font=body_font, fill="black")
+        y += 28
+
+    x0, y0, x1, y1 = FIGURE_BOX
+    w, h = x1 - x0, y1 - y0
+    for row in range(h):
+        for col in range(0, w, 4):
+            colour = (80 + 120 * row // h, 140 + 80 * col // w, 220 - 150 * row // h)
+            draw.rectangle([x0 + col, y0 + row, x0 + col + 3, y0 + row], fill=colour)
+    draw.ellipse([x0 + 390, y0 + 40, x0 + 490, y0 + 140], fill=(250, 220, 60))
+    draw.polygon([(x0, y1 - 1), (x0 + 210, y0 + 175), (x0 + 365, y1 - 1)], fill=(60, 90, 50))
+    draw.polygon([(x0 + 245, y1 - 1), (x0 + 435, y0 + 210), (x1 - 1, y1 - 1)], fill=(40, 70, 40))
+
+    draw.text((x0 + 120, y1 + 22), "Figure 1. Northern station, April.", font=body_font, fill="black")
+    y = y1 + 90
+    for line in _paragraph_lines(9, 5, 74):
+        draw.text((left, y), line, font=body_font, fill="black")
+        y += 28
+    return img
+
+
 # Region crops of the layout page for recognizer tests (spike S3). Boxes are the reference
 # layout boxes in tests/fixtures/layout-page.reference.json (orders 3 and 6), rounded outward
 # to whole pixels: [left, top, right, bottom).
@@ -265,6 +305,7 @@ def _png(img) -> bytes:
 FIXTURES: dict[str, Callable[[], bytes]] = {
     TEXT_PDF_NAME: build_text_pdf,
     LAYOUT_PAGE_NAME: lambda: _png(build_layout_page()),
+    FIGURE_PAGE_NAME: lambda: _png(build_figure_page()),
     **{f"{name}.png": (lambda box=box: _png(build_layout_page().crop(box))) for name, box in REGION_CROPS.items()},
     "marker.png": lambda: _png(build_marker()),
     "marker.bmp": lambda: _encode(build_marker(), "BMP"),

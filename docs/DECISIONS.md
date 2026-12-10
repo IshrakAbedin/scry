@@ -952,3 +952,26 @@ push never packages.
 
 AGENTS.md §1 and §4, the README and the workflow header state this. Pushing still happens
 only when the user asks, and only the branch or tag they name.
+
+## D-48 — Figure links in Markdown are percent-encoded; release v0.1.1 (2026-12-10)
+
+**Context:** a real `--save-figures` run on `field report.png` wrote
+`![image](field report_figures/p1-r3.png)`. CommonMark forbids a raw space in a link
+destination, so GitHub, VS Code and other viewers showed the line as text, not the image.
+The figures folder is named after the input (D-31), so any input name with a space, or with
+`(`, `)`, `<`, `>`, `#`, `?` or `%`, broke the link. JSON was not affected: its `path` is a
+plain string.
+
+**Decision:** the Markdown writer percent-encodes each path segment of a figure link
+(`output::markdown::link_escape`): ASCII controls, space and `"#%()<>?[\]^`{|}`. Non-ASCII
+is left as is: CommonMark allows it and viewers resolve it, and it keeps links readable.
+Files on disk keep their plain names. The alternative, a `<…>` destination, was rejected:
+fewer renderers support it than `%20`.
+
+**Tests:** a writer test for spaces, brackets, `#`, `%` and non-ASCII; and a model-gated CLI
+test (`run_cli::save_figures_writes_crops_and_links_them_from_markdown`) on a new fixture,
+`figure-page.png` (from `tools/make_fixtures.py`), copied to a name with a space and `ü`.
+It fails on the old writer.
+
+**Release (user):** shipped as v0.1.1: `Cargo.toml` version 0.1.1, merged from `dev` into
+`main`, tagged on `main` (D-47).

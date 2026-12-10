@@ -155,3 +155,15 @@ def test_broken_inputs_are_broken() -> None:
     assert mf.FIXTURES["corrupt.pdf"]().startswith(b"%PDF")
     assert b"%%EOF" not in mf.FIXTURES["corrupt.pdf"]()
     assert mf.FIXTURES["empty.png"]() == b"" == mf.FIXTURES["empty.pdf"]()
+
+
+def test_figure_page_has_text_and_a_picture() -> None:
+    """figure-page.png (D-48): a text page with one photo-like picture, for --save-figures."""
+    mf = _load()
+    img = _image(mf.FIXTURES["figure-page.png"]())
+    assert img.mode == "RGB" and img.size == mf.LAYOUT_PAGE_SIZE
+    left, top, right, bottom = mf.FIGURE_BOX
+    picture = img.crop(mf.FIGURE_BOX)
+    # Many colours inside the picture; the page around it is black text on white.
+    assert len(picture.getcolors(maxcolors=1 << 16) or []) > 100
+    assert img.getpixel((left - 10, top - 10)) == (255, 255, 255)

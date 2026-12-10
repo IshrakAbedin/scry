@@ -59,6 +59,21 @@ fn one_line(text: &str) -> String {
         .join(" ")
 }
 
+/// Percent-encode the characters a CommonMark link destination cannot hold raw, or that
+/// viewers would read as URL syntax (space, controls, `<>()[]`, `#`, `?`, `%`, …), so a
+/// figure path from any input name links to its file (D-48). Non-ASCII stays as is.
+fn link_escape(segment: &str) -> String {
+    let mut out = String::with_capacity(segment.len());
+    for c in segment.chars() {
+        if c.is_ascii_control() || " \"#%()<>?[\\]^`{|}".contains(c) {
+            out.push_str(&format!("%{:02X}", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn non_empty(s: String) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
@@ -89,7 +104,7 @@ fn region_block(page: &Page, region: &Region) -> Option<String> {
         Content::Figure { path: Some(path) } => {
             let parts: Vec<_> = path
                 .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .map(|c| link_escape(&c.as_os_str().to_string_lossy()))
                 .collect();
             Some(format!("![{}]({})", region.class.label(), parts.join("/")))
         }

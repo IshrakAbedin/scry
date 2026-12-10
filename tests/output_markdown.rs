@@ -170,6 +170,43 @@ fn single_page_has_no_page_markers_and_one_trailing_newline() {
     assert_eq!(render(&doc), "hi\n");
 }
 
+// A figure folder is named after the input, so it can hold spaces and other characters a
+// CommonMark link destination does not allow raw (D-48).
+#[test]
+fn figure_links_are_valid_markdown_destinations_for_any_input_name() {
+    let link_for = |dir: &str| {
+        let doc = Document {
+            input: PathBuf::from("a.png"),
+            pages: vec![Page {
+                number: 1,
+                width: 10,
+                height: 10,
+                regions: vec![region(
+                    3,
+                    RegionClass::Image,
+                    Content::Figure {
+                        path: Some(PathBuf::from(dir).join("p1-r3.png")),
+                    },
+                )],
+            }],
+        };
+        render(&doc)
+    };
+    assert_eq!(
+        link_for("field report_figures"),
+        "![image](field%20report_figures/p1-r3.png)\n"
+    );
+    assert_eq!(
+        link_for("a (draft) <v2> #1 100%_figures"),
+        "![image](a%20%28draft%29%20%3Cv2%3E%20%231%20100%25_figures/p1-r3.png)\n"
+    );
+    // Non-ASCII stays readable: CommonMark allows it, and viewers resolve it.
+    assert_eq!(
+        link_for("café_figures"),
+        "![image](café_figures/p1-r3.png)\n"
+    );
+}
+
 #[test]
 fn empty_document_is_empty() {
     let doc = Document {

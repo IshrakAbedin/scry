@@ -204,3 +204,43 @@ fn verbose_flags_log_diagnostics_to_stderr() {
         "{debug}"
     );
 }
+
+// --save-figures end to end with the real models (D-31, D-48). The input name has a space
+// and a non-ASCII letter: the crop is saved under the plain name, and the Markdown link
+// percent-encodes it so viewers can resolve it. Run with
+// `SCRY_MODEL_TESTS=1 cargo test --release --test run_cli -- --ignored`.
+#[test]
+#[ignore = "model test: needs models/ and SCRY_MODEL_TESTS=1"]
+fn save_figures_writes_crops_and_links_them_from_markdown() {
+    if !common::model_tests_enabled() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let input = tmp.path().join("field report ü.png");
+    fs::copy(fixture("figure-page.png"), &input).unwrap();
+    let out = tmp.path().join("out");
+    scry(&common::models_dir())
+        .args(["--device", "cpu", "-q", "--save-figures", "-o"])
+        .arg(&out)
+        .arg(&input)
+        .assert()
+        .success();
+
+    let markdown = fs::read_to_string(out.join("field report ü.md")).unwrap();
+    let figures = out.join("field report ü_figures");
+    let crops: Vec<_> = fs::read_dir(&figures)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(crops.len(), 1, "one picture on the page: {crops:?}");
+    let crop = image::open(figures.join(&crops[0])).unwrap();
+    assert!(
+        crop.width() > 400 && crop.height() > 250,
+        "{}x{}",
+        crop.width(),
+        crop.height()
+    );
+    let link = format!("![image](field%20report%20ü_figures/{})", crops[0]);
+    assert!(markdown.contains(&link), "{link} missing from:\n{markdown}");
+    assert!(markdown.contains("Annual Field Report"), "{markdown}");
+}

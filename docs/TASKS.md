@@ -105,6 +105,7 @@ has been written outside the repo, apart from the cargo registry cache.
 | T8.1b | CI workflow (GitHub Actions matrix: windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest) running the verification gate and the packaging smoke test. Commit the workflow only; pushing is up to the user | T8.1 | done |
 | T8.2 | README: install, model setup, usage examples, troubleshooting | T8.1 | done |
 | T8.3 | Final review pass against SPEC; update the spec version; tag only on the user's request | T8.2 | done |
+| T8.4 | Fix: `--save-figures` Markdown links break on input names with spaces; end-to-end CLI test; release v0.1.1 | T8.3 | done |
 
 ---
 
@@ -581,3 +582,12 @@ Macs). run_cli passes 10 of 10 here. The ARM and macOS fixes are only verifiable
 on, work happens on `dev`, created from `main` at v0.1.0. CI runs the gate only on `dev`;
 packaging runs for `main`, `v*` tags and manual runs. Next: the user's GPU work (T7.2, T7.4
 GPU half) on `dev`.
+
+**2026-12-10 — T8.4 done (D-48).** A real `--save-figures` run worked (crop saved, JSON path
+right, `-o` required), but the Markdown link for `field report.png` was
+`![image](field report_figures/p1-r3.png)`, which CommonMark viewers do not render. Red:
+`figure_links_are_valid_markdown_destinations_for_any_input_name` failed with
+`left: "![image](field report_figures/p1-r3.png)\n"`. Green: figure link segments are
+percent-encoded. New fixture `figure-page.png` and a model-gated CLI test (37 s on CPU),
+which fails on the old writer with "`![image](field%20report%20ü_figures/p1-r3.png)`
+missing". Released as v0.1.1 at the user's request.
