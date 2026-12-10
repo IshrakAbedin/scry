@@ -93,9 +93,9 @@ has been written outside the repo, apart from the cargo registry cache.
 | ID | Task | Dep | Status |
 |---|---|---|---|
 | T7.1 | Real accelerator probes (Candle CUDA/Metal) feeding into T2.5; gated GPU tests | S4, T2.5 | done |
-| T7.2 | Verify on real hardware the S4 checks (D-13): same binary runs on CPU without CUDA libraries and on a pre-Ampere GPU; relocatable with bundled libs. If not: runtime loading, then /DELAYLOAD, then two packages | T7.1 | todo |
+| T7.2 | Verify on real hardware the S4 checks (D-13): same binary runs on CPU without CUDA libraries and on a pre-Ampere GPU; relocatable with bundled libs. If not: runtime loading, then /DELAYLOAD, then two packages | T7.1 | blocked: deferred to the user's GPU machines (D-40) |
 | T7.3 | Batch region recognition where the backend supports it; measure the gain | T5.2 | done |
-| T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | todo |
+| T7.4 | `docs/BENCHMARKS.md`: pages per second on CPU vs GPU on the fixture set | T7.1 | blocked: CPU numbers done; GPU numbers wait for GPU hardware |
 
 ## M8 — Release
 
@@ -500,3 +500,8 @@ pass here:
 `doctor` and `--device gpu` were checked by hand. The gate now uses default features, with
 an opt-in GPU step. The `cuda` build and the GPU layout test were written but not run.
 T7.2 is deferred to the user's GPU machines.
+
+**2026-12-10 — T7.4 CPU half.** `docs/BENCHMARKS.md` records release-build CPU timings on
+the i7-8750H (`layout-page.png` 95.2 s, `scanned-1page.pdf` 136.7 s, text-layer PDF
+0.02 s). The GPU rows and T7.2 wait for the user's GPU machines. M7 is otherwise complete
+(T7.1 and T7.3 are done).
